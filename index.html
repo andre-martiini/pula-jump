@@ -412,8 +412,14 @@
             function resizeCanvas() {
                 const rect = wrapper.getBoundingClientRect();
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const oldH = H;
                 W = Math.max(280, Math.floor(rect.width));
                 H = Math.max(400, Math.floor(rect.height));
+                // Mantém a borda inferior da tela no mesmo lugar do mundo: sem isso, girar o celular
+                // com a partida rolando põe o jogador abaixo do novo limite e acaba o jogo à toa.
+                if (player && gameState === 'playing') {
+                    cameraY += oldH - H;
+                }
 
                 canvas.width = Math.floor(W * dpr);
                 canvas.height = Math.floor(H * dpr);
@@ -1941,6 +1947,14 @@
             });
 
             window.addEventListener('resize', resizeCanvas);
+
+            // Ao perder o foco a tecla solta chega em outra janela; zera os controles para não ficar andando.
+            window.addEventListener('blur', () => {
+                input.left = false;
+                input.right = false;
+                btnLeft.classList.remove('active');
+                btnRight.classList.remove('active');
+            });
 
             // =========================================================================
             // 9. INÍCIO DO LOOP PRINCIPAL
