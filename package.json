@@ -1,0 +1,11 @@
+{
+  "name": "pula-jump",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/regressao.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}
