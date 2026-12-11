@@ -38,6 +38,27 @@ try {
     verifica(!ativo, 'perder o foco solta a seta direita');
     await page.close();
   }
+  // 3) Em tela baixa (celular deitado) o botão Jogar continua alcançável.
+  {
+    const page = await browser.newPage({ viewport: { width: 640, height: 180 } });
+    await page.goto(game, { waitUntil: 'load' });
+    await page.click('#startBtn', { timeout: 3000 });
+    verifica(!(await page.locator('#startOverlay').isVisible()), 'Jogar é clicável em tela baixa (640x180)');
+    await page.close();
+  }
+  // 4) Encolher a largura no meio da partida não deixa o jogo impossível.
+  {
+    const page = await browser.newPage({ viewport: { width: 480, height: 750 } });
+    const erros = [];
+    page.on('pageerror', (e) => erros.push(e.message));
+    await page.goto(game, { waitUntil: 'load' });
+    await page.click('#startBtn');
+    await page.waitForTimeout(500);
+    await page.setViewportSize({ width: 280, height: 750 });
+    await page.waitForTimeout(800);
+    verifica(erros.length === 0, 'encolher a largura na partida sem erro de página');
+    await page.close();
+  }
 } finally {
   await browser.close();
 }

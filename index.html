@@ -145,8 +145,13 @@
             align-items: center;
             justify-content: center;
             padding: 20px;
+            overflow-y: auto; /* telas baixas (celular deitado): o cartão rola em vez de cortar o botão */
             z-index: 30;
             transition: opacity 0.22s ease;
+        }
+
+        .overlay > .card {
+            margin: auto;
         }
 
         .overlay.hidden {
@@ -412,12 +417,19 @@
             function resizeCanvas() {
                 const rect = wrapper.getBoundingClientRect();
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const oldW = W;
                 const oldH = H;
                 W = Math.max(280, Math.floor(rect.width));
                 H = Math.max(400, Math.floor(rect.height));
-                // Mantém a borda inferior da tela no mesmo lugar do mundo: sem isso, girar o celular
-                // com a partida rolando põe o jogador abaixo do novo limite e acaba o jogo à toa.
+                // Partida em andamento: reajusta o mundo à nova tela. A borda inferior fica no mesmo
+                // lugar (senão girar o celular encerra o jogo à toa) e as plataformas/itens acompanham a largura.
                 if (player && gameState === 'playing') {
+                    const r = W / oldW;
+                    if (r !== 1) {
+                        for (const p of platforms) p.x *= r;
+                        for (const c of collectibles) c.x *= r;
+                        player.x *= r;
+                    }
                     cameraY += oldH - H;
                 }
 
