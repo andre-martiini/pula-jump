@@ -427,7 +427,10 @@
                     const r = W / oldW;
                     if (r !== 1) {
                         for (const p of platforms) p.x *= r;
-                        for (const c of collectibles) c.x *= r;
+                        for (const c of collectibles) {
+                            c.x *= r;
+                            if (c.baseX !== undefined) c.baseX *= r;
+                        }
                         player.x *= r;
                     }
                     cameraY += oldH - H;
