@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Pula Jump! - Jogo Infinito</title>
+    <title>Alex Jump! - Jogo Infinito</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
@@ -424,16 +424,16 @@
             <!-- Tela Inicial -->
             <div class="overlay" id="startOverlay">
                 <div class="card">
-                    <h1 class="game-title"><span class="bob">Pula</span> <span class="bob" style="animation-delay: 0.2s">Jump!</span></h1>
+                    <h1 class="game-title"><span class="bob">Alex</span> <span class="bob" style="animation-delay: 0.2s">Jump!</span></h1>
                     <p class="game-subtitle">
                         Pule nos jumps, suba do quintal até o espaço e veja o céu mudar: tarde, pôr do sol, noite e estrelas!
                     </p>
                     <div class="tips-box">
-                        <div>◀ ▶ Use os botões abaixo ou as setas (A / D)</div>
+                        <div>◀ ▶ Botões, setas (A / D) ou toque no lado da tela</div>
                         <div>🏖️ <b>Rede de balanço:</b> dá um SUPER SALTO altão!</div>
                         <div>🔔 🍫 🍿 Pegue delícias seguidas para fazer COMBO</div>
                         <div>🫧 <b>Bolha:</b> protege de uma picada · 🎈 <b>Balão:</b> leva você voando</div>
-                        <div>☁️ Nuvem aguenta um pulo só · alguns jumps andam!</div>
+                        <div>☁️ Nuvem some depois de um pulo, mas tem sempre um jump firme por perto!</div>
                         <div>💉 🦟 💨 Cuidado com injeções, mosquitos e o ventilador!</div>
                     </div>
                     <button class="primary-btn" id="startBtn" type="button">Jogar</button>
@@ -952,7 +952,7 @@
             bestDisplay.textContent = bestScore;
 
             // Controles
-            const input = { left: false, right: false };
+            const input = { left: false, right: false, last: 1 }; // last: lado apertado por último (-1 ou 1)
 
             // Entidades
             let player = null;
@@ -965,6 +965,7 @@
             let fan = null;
             let windStreaks = [];
             let highestPlatformY = 0;
+            let lastSolid = null; // último jump que não some: é dele que se mede o próximo vão
 
             // Fases do céu por altura (metros). As cores se misturam aos poucos entre uma fase e a próxima.
             const ZONES = [
@@ -1133,18 +1134,20 @@
                 const firstY = groundY - 78;
                 platforms.push(createPlatform(W * 0.5, firstY, 'normal', 0));
                 highestPlatformY = firstY;
+                lastSolid = platforms[0];
 
                 generateWorldUpTo(cameraY - H * 1.2);
             }
 
             // Cria plataforma: 'normal' (jump), 'hammock' (rede de balanço) ou 'fake' (jump falso c/ injeção)
-            // Acima de 120 m alguns jumps passam a andar de um lado para o outro.
+            // Acima de 120 m alguns jumps passam a andar de um lado para o outro (nunca dois seguidos,
+            // para o próximo estar ao alcance em qualquer momento do vaivém).
             function createPlatform(x, y, type, heightMeters) {
                 const isHammock = type === 'hammock';
                 const isFake = type === 'fake';
                 const width = isHammock ? 104 : (type === 'cloud' ? 86 : 78);
                 let moveAmp = 0;
-                if (type === 'normal' && heightMeters >= 120 && Math.random() < Math.min(0.3, 0.12 + (heightMeters - 120) * 0.0004)) {
+                if (type === 'normal' && heightMeters >= 120 && !(lastSolid && lastSolid.moveAmp > 0) && Math.random() < Math.min(0.3, 0.12 + (heightMeters - 120) * 0.0004)) {
                     moveAmp = Math.min(40 + Math.random() * 50, Math.max(0, W * 0.5 - width * 0.5 - 12));
                     x = Math.max(width * 0.5 + 8 + moveAmp, Math.min(W - width * 0.5 - 8 - moveAmp, x));
                 }
@@ -1227,36 +1230,54 @@
                 };
             }
 
+            // Regra do jogo: existe SEMPRE um caminho só de jumps que não somem (normal ou rede), cada um
+            // ao alcance de um pulo comum a partir do anterior. Nuvem e jump falso são extras ao lado,
+            // nunca o único degrau: se a nuvem some, o caminho continua inteiro. Provado em tests/regressao.mjs.
+            const MAX_GAP = (JUMP_VELOCITY * JUMP_VELOCITY) / (2 * GRAVITY) * 0.75; // 75% do pulo (~131 px)
+
+            // Até onde dá para ir de lado num pulo que termina `gap` px acima (com 30% de folga).
+            function sideReach(gap) {
+                const airTime = (-JUMP_VELOCITY + Math.sqrt(JUMP_VELOCITY * JUMP_VELOCITY - 2 * GRAVITY * gap)) / GRAVITY;
+                return 0.7 * (MAX_VX * airTime - (MAX_VX * MAX_VX) / (2 * MOVE_ACCEL));
+            }
+
             function generateWorldUpTo(targetY) {
                 const margin = 56;
                 while (highestPlatformY > targetY) {
                     const heightMeters = Math.max(0, (startY - highestPlatformY) / 10);
                     // Espaçamento vertical aumenta gradualmente, mas sempre alcançável
                     const minGap = 72 + Math.min(24, heightMeters * 0.08);
-                    const maxGap = 108 + Math.min(34, heightMeters * 0.12);
+                    const maxGap = Math.min(MAX_GAP, 108 + heightMeters * 0.08);
                     const gap = minGap + Math.random() * (maxGap - minGap);
 
                     const nextY = highestPlatformY - gap;
-                    const nextX = margin + Math.random() * Math.max(40, W - margin * 2);
+                    const reach = sideReach(gap);
+                    const minX = Math.max(margin, lastSolid.baseX - reach);
+                    const maxX = Math.min(W - margin, lastSolid.baseX + reach);
+                    const nextX = minX + Math.random() * (maxX - minX);
 
                     // Rede de balanço aparece ocasionalmente a partir de 60m (11% de chance)
                     const isHammock = heightMeters >= 60 && Math.random() < 0.11;
-                    // Nuvem fofa: aguenta um pulo só (a partir de 200 m)
-                    const isCloud = !isHammock && heightMeters >= 200 && Math.random() < 0.12;
-                    const safeType = isHammock ? 'hammock' : (isCloud ? 'cloud' : 'normal');
                     const safeX0 = isHammock ? Math.max(66, Math.min(W - 66, nextX)) : nextX;
-                    const safePlat = createPlatform(safeX0, nextY, safeType, heightMeters);
+                    const safePlat = createPlatform(safeX0, nextY, isHammock ? 'hammock' : 'normal', heightMeters);
                     const safeX = safePlat.x;
 
                     platforms.push(safePlat);
+                    lastSolid = safePlat;
 
-                    // Jump falso com injeção: obstáculo extra a partir de 90m (nunca bloqueia o único caminho)
-                    if (heightMeters >= 90 && safePlat.moveAmp === 0 && Math.random() < Math.min(0.32, 0.14 + (heightMeters - 90) * 0.0012)) {
-                        const sideOffset = safeX < W * 0.5 ? (95 + Math.random() * 80) : -(95 + Math.random() * 80);
-                        const fakeX = Math.max(48, Math.min(W - 48, safeX + sideOffset));
-                        if (Math.abs(fakeX - safeX) > 78) {
-                            const fakeY = nextY + (Math.random() * 34 - 17);
-                            platforms.push(createPlatform(fakeX, fakeY, 'fake', heightMeters));
+                    // Extra ao lado do jump firme, a partir de 90 m: jump falso com injeção ou, a partir
+                    // de 200 m, nuvem fofa que aguenta um pulo só.
+                    const fakeChance = heightMeters >= 90 ? Math.min(0.32, 0.14 + (heightMeters - 90) * 0.0012) : 0;
+                    const cloudChance = heightMeters >= 200 ? 0.16 : 0;
+                    const extraRoll = Math.random();
+                    if (safePlat.moveAmp === 0 && extraRoll < fakeChance + cloudChance) {
+                        const isFake = extraRoll < fakeChance;
+                        const sideOffset = (safeX < W * 0.5 ? 1 : -1) * (100 + Math.random() * 80);
+                        const extraX = Math.max(48, Math.min(W - 48, safeX + sideOffset));
+                        // Longe o bastante para quem mira no jump firme não encostar na injeção
+                        if (Math.abs(extraX - safeX) >= (isFake ? 92 : 84)) {
+                            const extraY = nextY + (Math.random() * 34 - 17);
+                            platforms.push(createPlatform(extraX, extraY, isFake ? 'fake' : 'cloud', heightMeters));
                         }
                     }
 
@@ -1363,12 +1384,12 @@
                 }
 
                 // Movimento horizontal do jogador
-                if (input.left && !input.right) {
-                    player.vx -= MOVE_ACCEL * dt;
-                    player.facing = -1;
-                } else if (input.right && !input.left) {
-                    player.vx += MOVE_ACCEL * dt;
-                    player.facing = 1;
+                const dir = input.left && input.right ? input.last : (input.left ? -1 : (input.right ? 1 : 0));
+                if (dir) {
+                    // Virar para o outro lado freia mais rápido: o garoto obedece na hora
+                    const turning = player.vx * dir < 0 ? 1.7 : 1;
+                    player.vx += dir * MOVE_ACCEL * turning * dt;
+                    player.facing = dir;
                 } else {
                     player.vx *= Math.pow(FRICTION, dt * 60);
                     if (Math.abs(player.vx) < 4) player.vx = 0;
@@ -1448,6 +1469,7 @@
                     }
                 } else {
                     player.vy += GRAVITY * dt;
+                    player.y -= 0.5 * GRAVITY * dt * dt; // pulo com a mesma altura em celular lento ou rápido
                 }
                 player.y += player.vy * dt;
 
@@ -1457,7 +1479,8 @@
                         const p = platforms[i];
                         if (p.broken || p.gone) continue;
 
-                        const halfW = p.width * 0.5 + 10;
+                        // Injusto é cair raspando: o jump firme perdoa a beirada, a injeção só pega em cheio
+                        const halfW = p.width * 0.5 + (p.type === 'fake' ? -2 : 13);
                         const withinX = player.x >= p.x - halfW && player.x <= p.x + halfW;
                         const crossedTop = prevY <= p.y + 10 && player.y >= p.y - 4;
 
@@ -1514,6 +1537,15 @@
                     }
                 }
 
+                // Chão do quintal: enquanto aparece na tela, segura quem errou os primeiros jumps
+                if (player.vy > 0 && player.y >= groundY && groundY - cameraY < H) {
+                    player.y = groundY;
+                    player.vy = JUMP_VELOCITY;
+                    player.squash = 1;
+                    Sound.playBounce();
+                    spawnParticles(player.x, groundY, '#22c55e', 8, false);
+                }
+
                 // Atualiza animações das plataformas
                 for (let i = platforms.length - 1; i >= 0; i--) {
                     const p = platforms[i];
@@ -1547,7 +1579,8 @@
 
                     const dx = player.x - item.x;
                     const dy = playerCenterY - item.y;
-                    if (Math.hypot(dx, dy) < item.radius + 24) {
+                    // Doce é fácil de pegar; mosquito só pica se encostar mesmo
+                    if (Math.hypot(dx, dy) < item.radius + (item.type === 'mosquito' ? 14 : 26)) {
                         if (item.type === 'mosquito' && player.flyTimer > 0) {
                             // voando de balão o mosquito nem chega perto
                             spawnParticles(item.x, item.y, '#cbd5e1', 8, false);
@@ -1556,7 +1589,7 @@
                             spawnParticles(item.x, item.y, '#cbd5e1', 10, false);
                         } else if (item.type === 'mosquito') {
                             const pushDir = player.x >= item.x ? 1 : -1;
-                            player.vx = pushDir * 290;
+                            player.vx = pushDir * 230;
                             player.ouchTimer = 0.45;
                             player.happyTimer = 0;
                             shakeTimer = 0.2;
@@ -1678,17 +1711,17 @@
                 }
             }
 
-            function triggerGameOver() {
-                gameState = 'gameover';
-                input.left = false;
-                input.right = false;
-                btnLeft.classList.remove('active');
-                btnRight.classList.remove('active');
-
+            function saveBest() {
                 try {
                     localStorage.setItem('pulaJumpBest', String(bestScore));
                 } catch (e) {}
+            }
 
+            function triggerGameOver() {
+                gameState = 'gameover';
+                clearControls();
+
+                saveBest();
                 Sound.stopMusic(0.6);
                 const isRecord = score > bestAtStart && score > 0;
                 if (isRecord) Sound.playRecord();
@@ -3094,61 +3127,73 @@
             startBtn.addEventListener('click', startGame);
             restartBtn.addEventListener('click', startGame);
 
-            function bindControlButton(el, dir) {
-                const press = (e) => {
-                    e.preventDefault();
-                    input[dir] = true;
-                    el.classList.add('active');
-                };
-                const release = (e) => {
-                    e.preventDefault();
-                    input[dir] = false;
-                    el.classList.remove('active');
-                };
+            // Cada dedo (ou o mouse) e cada tecla segura um lado; o estado final é a soma deles.
+            const held = new Map();
 
-                el.addEventListener('pointerdown', press);
-                el.addEventListener('pointerup', release);
-                el.addEventListener('pointerleave', release);
-                el.addEventListener('pointercancel', release);
+            function hold(id, dir) {
+                if (held.get(id) === dir) return;
+                if (dir) {
+                    held.set(id, dir);
+                    input.last = dir;
+                } else {
+                    held.delete(id);
+                }
+                const dirs = [...held.values()];
+                input.left = dirs.includes(-1);
+                input.right = dirs.includes(1);
+                btnLeft.classList.toggle('active', input.left);
+                btnRight.classList.toggle('active', input.right);
             }
 
-            bindControlButton(btnLeft, 'left');
-            bindControlButton(btnRight, 'right');
+            function clearControls() {
+                [...held.keys()].forEach((id) => hold(id, 0));
+            }
+
+            // Vale a metade da tela em que o dedo está: dá para escorregar de um lado ao outro sem soltar,
+            // errar a beirada do botão ou tocar direto na área do jogo.
+            function bindTouchArea(el) {
+                const side = (e) => {
+                    const rect = el.getBoundingClientRect();
+                    return e.clientX < rect.left + rect.width / 2 ? -1 : 1;
+                };
+                el.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+                    hold('p' + e.pointerId, side(e));
+                });
+                el.addEventListener('pointermove', (e) => {
+                    if (held.has('p' + e.pointerId)) hold('p' + e.pointerId, side(e));
+                });
+                ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((type) => {
+                    el.addEventListener(type, (e) => hold('p' + e.pointerId, 0));
+                });
+            }
+
+            bindTouchArea(document.querySelector('.controls-bar'));
+            bindTouchArea(canvas);
+
+            const KEY_DIRS = { arrowleft: -1, a: -1, arrowright: 1, d: 1 };
 
             window.addEventListener('keydown', (e) => {
-                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-                    input.left = true;
-                    btnLeft.classList.add('active');
-                }
-                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-                    input.right = true;
-                    btnRight.classList.add('active');
-                }
+                const key = e.key.toLowerCase();
+                if (KEY_DIRS[key]) hold(key, KEY_DIRS[key]);
                 if ((e.key === 'Enter' || e.key === ' ') && gameState !== 'playing') {
                     startGame();
                 }
             });
 
             window.addEventListener('keyup', (e) => {
-                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
-                    input.left = false;
-                    btnLeft.classList.remove('active');
-                }
-                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
-                    input.right = false;
-                    btnRight.classList.remove('active');
-                }
+                const key = e.key.toLowerCase();
+                if (KEY_DIRS[key]) hold(key, 0);
             });
 
             window.addEventListener('resize', resizeCanvas);
 
             // Ao perder o foco a tecla solta chega em outra janela; zera os controles para não ficar andando.
-            window.addEventListener('blur', () => {
-                input.left = false;
-                input.right = false;
-                btnLeft.classList.remove('active');
-                btnRight.classList.remove('active');
-            });
+            window.addEventListener('blur', clearControls);
+
+            // Fechar a página no meio da partida não perde o recorde.
+            window.addEventListener('pagehide', saveBest);
 
             // =========================================================================
             // 9. INÍCIO DO LOOP PRINCIPAL
@@ -3177,11 +3222,17 @@
                     player.vy = JUMP_VELOCITY;
                     player.flyTimer = 0;
                     cameraY = player.y - H * 0.42;
-                    platforms.push(createPlatform(player.x, player.y + 160, 'normal', 0));
+                    lastSolid = createPlatform(player.x, player.y + 160, 'normal', 0);
+                    platforms.push(lastSolid);
                     highestPlatformY = player.y + 160;
                     generateWorldUpTo(cameraY - H * 0.8);
                 },
                 spawnEvent: (type) => spawnEvent(type),
+                // Simulação rápida: o teste roda tudo numa chamada só, sem esperar o relógio da tela.
+                physics: { GRAVITY, JUMP_VELOCITY, MAX_VX, MOVE_ACCEL },
+                world: () => ({ player, platforms, collectibles, fan, input, W, H, cameraY, groundY }),
+                generate: (m) => generateWorldUpTo(startY - m * 10),
+                step: (dt) => update(dt),
                 removeJumps() { platforms = []; highestPlatformY = -1e9; }
             };
         });
