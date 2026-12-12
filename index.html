@@ -134,6 +134,87 @@
             transform: scale(0.92);
         }
 
+        .sound-btn.off {
+            opacity: 0.55;
+        }
+
+        /* Faixa que anuncia a nova fase do céu ("Pôr do sol", "Espaço"...) */
+        .zone-banner {
+            position: absolute;
+            top: 112px;
+            left: 50%;
+            transform: translate(-50%, -8px);
+            padding: 7px 18px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.66);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: #fff;
+            font-weight: 700;
+            font-size: 1.02rem;
+            white-space: nowrap;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 12;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+        }
+
+        .zone-banner.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
+
+        .hud-audio {
+            flex-wrap: nowrap;
+            align-self: flex-start;
+        }
+
+        .hud-pill.combo {
+            position: absolute;
+            top: 62px;
+            right: 12px;
+            z-index: 11;
+            pointer-events: none;
+            background: rgba(234, 88, 12, 0.85);
+            border-color: #fed7aa;
+            transition: opacity 0.2s ease;
+        }
+
+        .hud-pill.combo.hidden {
+            opacity: 0;
+        }
+
+        .game-title .bob {
+            display: inline-block;
+            animation: bob 1.6s ease-in-out infinite;
+        }
+
+        @keyframes bob {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .record-badge {
+            display: inline-block;
+            margin: -2px 0 8px;
+            padding: 5px 14px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+            color: #78350f;
+            font-weight: 700;
+            font-size: 0.95rem;
+            box-shadow: 0 3px 0 #b45309;
+            animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .record-badge.hidden {
+            display: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .game-title .bob { animation: none; }
+        }
+
         /* Telas de Overlay (Início e Game Over) */
         .overlay {
             position: absolute;
@@ -332,22 +413,27 @@
                         <span id="bestDisplay">0</span>
                     </div>
                 </div>
-                <button class="sound-btn" id="soundToggle" type="button" aria-label="Ligar ou desligar som" title="Som">
-                    🔊
-                </button>
+                <div class="hud-group hud-audio">
+                    <button class="sound-btn" id="musicToggle" type="button" aria-label="Ligar ou desligar a música" aria-pressed="true" title="Música">🎵</button>
+                    <button class="sound-btn" id="soundToggle" type="button" aria-label="Ligar ou desligar os efeitos sonoros" aria-pressed="true" title="Efeitos sonoros">🔊</button>
+                </div>
             </div>
+            <div class="hud-pill combo hidden" id="comboDisplay" aria-live="polite">COMBO x2</div>
+            <div class="zone-banner" id="zoneBanner" aria-live="polite"></div>
 
             <!-- Tela Inicial -->
             <div class="overlay" id="startOverlay">
                 <div class="card">
-                    <h1 class="game-title">Pula Jump!</h1>
+                    <h1 class="game-title"><span class="bob">Pula</span> <span class="bob" style="animation-delay: 0.2s">Jump!</span></h1>
                     <p class="game-subtitle">
-                        Pule nos jumps de exercício, suba sem parar até o espaço e pegue delícias voadoras!
+                        Pule nos jumps, suba do quintal até o espaço e veja o céu mudar: tarde, pôr do sol, noite e estrelas!
                     </p>
                     <div class="tips-box">
                         <div>◀ ▶ Use os botões abaixo ou as setas (A / D)</div>
                         <div>🏖️ <b>Rede de balanço:</b> dá um SUPER SALTO altão!</div>
-                        <div>🔔 🍫 🍿 Pegue sinos, marshmallow, chocolate e pipoca</div>
+                        <div>🔔 🍫 🍿 Pegue delícias seguidas para fazer COMBO</div>
+                        <div>🫧 <b>Bolha:</b> protege de uma picada · 🎈 <b>Balão:</b> leva você voando</div>
+                        <div>☁️ Nuvem aguenta um pulo só · alguns jumps andam!</div>
                         <div>💉 🦟 💨 Cuidado com injeções, mosquitos e o ventilador!</div>
                     </div>
                     <button class="primary-btn" id="startBtn" type="button">Jogar</button>
@@ -358,7 +444,8 @@
             <div class="overlay hidden" id="gameOverOverlay">
                 <div class="card">
                     <h2 class="game-title" style="color: #ea580c; text-shadow: 0 3px 0 #fed7aa;">Fim de Jogo!</h2>
-                    <p class="game-subtitle">Que salto incrível! Tente ir ainda mais alto.</p>
+                    <div class="record-badge hidden" id="recordBadge">🏆 Novo recorde!</div>
+                    <p class="game-subtitle" id="gameOverMsg">Que salto incrível! Tente ir ainda mais alto.</p>
                     <div class="stats-grid">
                         <div class="stat-item">
                             <div class="stat-label">Pontos</div>
@@ -367,6 +454,14 @@
                         <div class="stat-item highlight">
                             <div class="stat-label">Recorde 🏆</div>
                             <div class="stat-value" id="finalBest">0</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">Altura</div>
+                            <div class="stat-value" id="finalHeight">0 m</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">Chegou até</div>
+                            <div class="stat-value" id="finalZone" style="font-size: 1rem">Quintal</div>
                         </div>
                     </div>
                     <button class="primary-btn" id="restartBtn" type="button">Jogar de Novo</button>
@@ -426,7 +521,11 @@
                 if (player && gameState === 'playing') {
                     const r = W / oldW;
                     if (r !== 1) {
-                        for (const p of platforms) p.x *= r;
+                        for (const p of platforms) {
+                            p.x *= r;
+                            p.baseX *= r;
+                            p.moveAmp = Math.min(p.moveAmp, Math.max(0, W * 0.5 - p.width * 0.5 - 12));
+                        }
                         for (const c of collectibles) {
                             c.x *= r;
                             if (c.baseX !== undefined) c.baseX *= r;
@@ -439,6 +538,7 @@
                 canvas.width = Math.floor(W * dpr);
                 canvas.height = Math.floor(H * dpr);
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                if (farHills && farHills.width !== W) buildHills();
 
                 if (player) {
                     player.x = Math.max(20, Math.min(W - 20, player.x));
@@ -448,19 +548,71 @@
             // =========================================================================
             // 2. SISTEMA DE ÁUDIO (WEB AUDIO API COM TRY/CATCH SEGURO)
             // =========================================================================
+            // Tudo passa por: efeitos/música -> volume geral -> compressor (segura picos) -> alto-falante.
+            // O navegador só libera áudio depois de um toque: init() é chamado no clique em Jogar.
+            const AUDIO_PREFS_KEY = 'pulaJumpAudio';
             const Sound = {
                 ctx: null,
-                enabled: true,
+                master: null,
+                sfxBus: null,
+                musicBus: null,
+                noiseBuf: null,
+                pulse: null,
+                enabled: true, // efeitos
+                musicOn: true,
+                musicPlaying: false,
+                musicPhase: 0,
+                pendingPhase: 0,
+                step: 0,
+                nextStepTime: 0,
+                timer: null,
+
+                loadPrefs() {
+                    try {
+                        const p = JSON.parse(localStorage.getItem(AUDIO_PREFS_KEY) || '{}');
+                        if (p.sfx === false) this.enabled = false;
+                        if (p.music === false) this.musicOn = false;
+                    } catch (e) {}
+                },
+
+                savePrefs() {
+                    try {
+                        localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify({ sfx: this.enabled, music: this.musicOn }));
+                    } catch (e) {}
+                },
 
                 init() {
                     try {
                         if (!this.ctx) {
                             const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                            if (AudioCtx) {
-                                this.ctx = new AudioCtx();
-                            }
+                            if (!AudioCtx) return;
+                            const c = new AudioCtx();
+                            this.ctx = c;
+                            const comp = c.createDynamicsCompressor();
+                            comp.threshold.value = -16;
+                            comp.ratio.value = 6;
+                            this.master = c.createGain();
+                            this.master.gain.value = 1;
+                            this.master.connect(comp);
+                            comp.connect(c.destination);
+                            this.sfxBus = c.createGain();
+                            this.sfxBus.gain.value = 1;
+                            this.sfxBus.connect(this.master);
+                            this.musicBus = c.createGain();
+                            this.musicBus.gain.value = 0;
+                            this.musicBus.connect(this.master);
+                            // Onda de pulso 25% (timbre clássico de videogame 8-bit)
+                            const n = 32;
+                            const real = new Float32Array(n);
+                            const imag = new Float32Array(n);
+                            for (let i = 1; i < n; i++) real[i] = (2 / (i * Math.PI)) * Math.sin(i * Math.PI * 0.25);
+                            this.pulse = c.createPeriodicWave(real, imag);
+                            const len = Math.floor(c.sampleRate * 0.5);
+                            this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
+                            const d = this.noiseBuf.getChannelData(0);
+                            for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
                         }
-                        if (this.ctx && this.ctx.state === 'suspended') {
+                        if (this.ctx.state === 'suspended' && !document.hidden) {
                             this.ctx.resume().catch(() => {});
                         }
                     } catch (e) {
@@ -468,196 +620,306 @@
                     }
                 },
 
-                playBounce() {
+                // Nota simples com envelope curto (ataque suave = sem estalo).
+                tone(freq, start, dur, opts) {
+                    const o = opts || {};
+                    const c = this.ctx;
+                    const osc = c.createOscillator();
+                    const g = c.createGain();
+                    if (o.type === 'pulse') osc.setPeriodicWave(this.pulse);
+                    else osc.type = o.type || 'square';
+                    osc.frequency.setValueAtTime(freq, start);
+                    if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(o.slideTo, start + (o.slideTime || dur));
+                    const vol = o.vol || 0.1;
+                    g.gain.setValueAtTime(0.0001, start);
+                    g.gain.linearRampToValueAtTime(vol, start + (o.attack || 0.008));
+                    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+                    osc.connect(g);
+                    g.connect(o.bus || this.sfxBus);
+                    osc.start(start);
+                    osc.stop(start + dur + 0.02);
+                },
+
+                noise(start, dur, opts) {
+                    const o = opts || {};
+                    const c = this.ctx;
+                    const src = c.createBufferSource();
+                    src.buffer = this.noiseBuf;
+                    const f = c.createBiquadFilter();
+                    f.type = o.filter || 'highpass';
+                    f.frequency.setValueAtTime(o.freq || 6000, start);
+                    if (o.freqTo) f.frequency.exponentialRampToValueAtTime(o.freqTo, start + dur);
+                    if (o.q) f.Q.value = o.q;
+                    const g = c.createGain();
+                    g.gain.setValueAtTime(0.0001, start);
+                    g.gain.linearRampToValueAtTime(o.vol || 0.05, start + (o.attack || 0.004));
+                    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+                    src.connect(f);
+                    f.connect(g);
+                    g.connect(o.bus || this.sfxBus);
+                    src.start(start, Math.random() * 0.3);
+                    src.stop(start + dur + 0.02);
+                },
+
+                // Executa um efeito só se o som estiver ligado e o áudio disponível.
+                fx(fn) {
                     if (!this.enabled) return;
                     this.init();
-                    if (!this.ctx) return;
-                    try {
-                        const now = this.ctx.currentTime;
-                        const osc = this.ctx.createOscillator();
-                        const gain = this.ctx.createGain();
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(195, now);
-                        osc.frequency.exponentialRampToValueAtTime(530, now + 0.14);
-                        gain.gain.setValueAtTime(0.001, now);
-                        gain.gain.linearRampToValueAtTime(0.22, now + 0.02);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-                        osc.connect(gain);
-                        gain.connect(this.ctx.destination);
-                        osc.start(now);
-                        osc.stop(now + 0.19);
-                    } catch (e) {}
+                    if (!this.ctx || this.ctx.state !== 'running') return;
+                    try { fn(this.ctx.currentTime); } catch (e) {}
+                },
+
+                playBounce() {
+                    this.fx((t) => {
+                        const base = 260 + Math.random() * 40;
+                        this.tone(base, t, 0.14, { type: 'pulse', slideTo: base * 2.1, slideTime: 0.1, vol: 0.07 });
+                    });
                 },
 
                 playSuperBounce() {
-                    if (!this.enabled) return;
-                    this.init();
-                    if (!this.ctx) return;
-                    try {
-                        const now = this.ctx.currentTime;
-                        const osc = this.ctx.createOscillator();
-                        const gain = this.ctx.createGain();
-                        osc.type = 'triangle';
-                        osc.frequency.setValueAtTime(220, now);
-                        osc.frequency.exponentialRampToValueAtTime(980, now + 0.34);
-                        gain.gain.setValueAtTime(0.001, now);
-                        gain.gain.linearRampToValueAtTime(0.25, now + 0.03);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-                        osc.connect(gain);
-                        gain.connect(this.ctx.destination);
-                        osc.start(now);
-                        osc.stop(now + 0.4);
-                    } catch (e) {}
+                    this.fx((t) => {
+                        [523.3, 659.3, 784, 1046.5, 1318.5].forEach((f, i) => {
+                            this.tone(f, t + i * 0.05, 0.12, { type: 'square', vol: 0.05 });
+                        });
+                        this.tone(220, t, 0.45, { type: 'triangle', slideTo: 880, vol: 0.12 });
+                    });
                 },
 
                 playBell() {
-                    if (!this.enabled) return;
-                    this.init();
-                    if (!this.ctx) return;
-                    try {
-                        const now = this.ctx.currentTime;
-                        const freqs = [1046.5, 2093, 2880];
-                        const vols = [0.15, 0.08, 0.04];
-                        freqs.forEach((f, i) => {
-                            const osc = this.ctx.createOscillator();
-                            const gain = this.ctx.createGain();
-                            osc.type = 'sine';
-                            osc.frequency.setValueAtTime(f, now);
-                            gain.gain.setValueAtTime(0.001, now);
-                            gain.gain.linearRampToValueAtTime(vols[i], now + 0.01);
-                            gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.5 - i * 0.08);
-                            osc.connect(gain);
-                            gain.connect(this.ctx.destination);
-                            osc.start(now);
-                            osc.stop(now + 0.52);
-                        });
-                    } catch (e) {}
+                    this.fx((t) => {
+                        this.tone(1318.5, t, 0.08, { type: 'square', vol: 0.05 });
+                        this.tone(1975.5, t + 0.07, 0.35, { type: 'square', vol: 0.05 });
+                    });
                 },
 
-                playTreat() {
-                    if (!this.enabled) return;
-                    this.init();
-                    if (!this.ctx) return;
-                    try {
-                        const now = this.ctx.currentTime;
-                        const notes = [587.3, 784, 1046.5];
-                        notes.forEach((freq, idx) => {
-                            const osc = this.ctx.createOscillator();
-                            const gain = this.ctx.createGain();
-                            const start = now + idx * 0.045;
-                            osc.type = 'triangle';
-                            osc.frequency.setValueAtTime(freq, start);
-                            gain.gain.setValueAtTime(0.001, start);
-                            gain.gain.linearRampToValueAtTime(0.16, start + 0.015);
-                            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
-                            osc.connect(gain);
-                            gain.connect(this.ctx.destination);
-                            osc.start(start);
-                            osc.stop(start + 0.17);
+                // combo sobe o tom: cada doce seguido soa mais agudo
+                playTreat(combo) {
+                    this.fx((t) => {
+                        const k = Math.pow(2, Math.min(combo || 0, 6) / 12);
+                        [587.3, 784, 1046.5].forEach((f, i) => {
+                            this.tone(f * k, t + i * 0.045, 0.1, { type: 'pulse', vol: 0.06 });
                         });
-                    } catch (e) {}
+                    });
                 },
 
                 playTrap() {
-                    if (!this.enabled) return;
-                    this.init();
-                    if (!this.ctx) return;
-                    try {
-                        const now = this.ctx.currentTime;
-                        const osc = this.ctx.createOscillator();
-                        const gain = this.ctx.createGain();
-                        osc.type = 'sawtooth';
-                        osc.frequency.setValueAtTime(280, now);
-                        osc.frequency.exponentialRampToValueAtTime(85, now + 0.22);
-                        gain.gain.setValueAtTime(0.001, now);
-                        gain.gain.linearRampToValueAtTime(0.18, now + 0.015);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-                        osc.connect(gain);
-                        gain.connect(this.ctx.destination);
-                        osc.start(now);
-                        osc.stop(now + 0.25);
-                    } catch (e) {}
+                    this.fx((t) => {
+                        this.tone(300, t, 0.28, { type: 'square', slideTo: 70, vol: 0.08 });
+                        this.noise(t, 0.18, { filter: 'lowpass', freq: 1800, vol: 0.08 });
+                    });
                 },
 
                 playMosquito() {
-                    if (!this.enabled) return;
-                    this.init();
-                    if (!this.ctx) return;
-                    try {
-                        const now = this.ctx.currentTime;
+                    this.fx((t) => {
                         const osc = this.ctx.createOscillator();
-                        const gain = this.ctx.createGain();
+                        const lfo = this.ctx.createOscillator();
+                        const lfoGain = this.ctx.createGain();
+                        const g = this.ctx.createGain();
                         osc.type = 'sawtooth';
-                        osc.frequency.setValueAtTime(520, now);
-                        osc.frequency.linearRampToValueAtTime(680, now + 0.06);
-                        osc.frequency.linearRampToValueAtTime(420, now + 0.16);
-                        gain.gain.setValueAtTime(0.001, now);
-                        gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-                        osc.connect(gain);
-                        gain.connect(this.ctx.destination);
-                        osc.start(now);
-                        osc.stop(now + 0.19);
-                    } catch (e) {}
+                        osc.frequency.value = 560;
+                        lfo.frequency.value = 38;
+                        lfoGain.gain.value = 90;
+                        lfo.connect(lfoGain);
+                        lfoGain.connect(osc.frequency);
+                        g.gain.setValueAtTime(0.0001, t);
+                        g.gain.linearRampToValueAtTime(0.045, t + 0.02);
+                        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+                        osc.connect(g);
+                        g.connect(this.sfxBus);
+                        osc.start(t); lfo.start(t);
+                        osc.stop(t + 0.32); lfo.stop(t + 0.32);
+                    });
                 },
 
                 playFanWhoosh() {
-                    if (!this.enabled) return;
-                    this.init();
-                    if (!this.ctx) return;
-                    try {
-                        const now = this.ctx.currentTime;
-                        const bufferSize = Math.floor(this.ctx.sampleRate * 0.45);
-                        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-                        const data = buffer.getChannelData(0);
-                        for (let i = 0; i < bufferSize; i++) {
-                            data[i] = Math.random() * 2 - 1;
-                        }
-                        const noise = this.ctx.createBufferSource();
-                        noise.buffer = buffer;
-                        const filter = this.ctx.createBiquadFilter();
-                        filter.type = 'bandpass';
-                        filter.frequency.setValueAtTime(420, now);
-                        filter.frequency.exponentialRampToValueAtTime(880, now + 0.25);
-                        filter.Q.value = 1.4;
-                        const gain = this.ctx.createGain();
-                        gain.gain.setValueAtTime(0.001, now);
-                        gain.gain.linearRampToValueAtTime(0.12, now + 0.12);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
-                        noise.connect(filter);
-                        filter.connect(gain);
-                        gain.connect(this.ctx.destination);
-                        noise.start(now);
-                        noise.stop(now + 0.45);
-                    } catch (e) {}
+                    this.fx((t) => {
+                        this.noise(t, 0.6, { filter: 'bandpass', freq: 380, freqTo: 900, q: 1.2, vol: 0.09, attack: 0.15 });
+                    });
+                },
+
+                playShield() {
+                    this.fx((t) => {
+                        this.tone(440, t, 0.3, { type: 'triangle', slideTo: 1320, vol: 0.1 });
+                        this.tone(660, t + 0.08, 0.3, { type: 'triangle', slideTo: 1760, vol: 0.06 });
+                    });
+                },
+
+                playShieldPop() {
+                    this.fx((t) => {
+                        this.noise(t, 0.12, { filter: 'bandpass', freq: 2400, q: 2, vol: 0.1 });
+                        this.tone(900, t, 0.12, { type: 'square', slideTo: 300, vol: 0.05 });
+                    });
+                },
+
+                playBalloon() {
+                    this.fx((t) => {
+                        [392, 523.3, 659.3, 784, 659.3, 784, 1046.5].forEach((f, i) => {
+                            this.tone(f, t + i * 0.07, 0.12, { type: 'pulse', vol: 0.06 });
+                        });
+                    });
+                },
+
+                playMilestone() {
+                    this.fx((t) => {
+                        [784, 1046.5].forEach((f, i) => this.tone(f, t + i * 0.09, 0.18, { type: 'square', vol: 0.045 }));
+                    });
+                },
+
+                playRecord() {
+                    this.fx((t) => {
+                        const seq = [[523.3, 0], [659.3, 0.1], [784, 0.2], [1046.5, 0.3], [784, 0.45], [1046.5, 0.55]];
+                        seq.forEach(([f, d]) => this.tone(f, t + d, 0.16, { type: 'square', vol: 0.06 }));
+                        this.tone(261.6, t + 0.55, 0.5, { type: 'triangle', vol: 0.12 });
+                    });
                 },
 
                 playGameOver() {
-                    if (!this.enabled) return;
+                    this.fx((t) => {
+                        [[392, 0], [349.2, 0.16], [311.1, 0.32], [261.6, 0.5]].forEach(([f, d], i) => {
+                            this.tone(f, t + d, i === 3 ? 0.55 : 0.16, { type: 'pulse', vol: 0.07 });
+                        });
+                        this.tone(130.8, t + 0.5, 0.55, { type: 'triangle', vol: 0.12 });
+                    });
+                },
+
+                // ---------------------------------------------------------------
+                // Música de fundo: composição original em loop, sequenciada aqui.
+                // Cada fase do céu tem andamento, acordes e motivo próprios.
+                // Acorde = [nota MIDI da fundamental, terça (3 menor / 4 maior)].
+                // Motivo = 16 semicolcheias; número = índice nas notas do acorde
+                // (0..5, sobe oitava), null = pausa.
+                // ---------------------------------------------------------------
+                SONGS: [
+                    { bpm: 132, chords: [[60, 4], [57, 3], [65, 4], [67, 4]], drums: 1,
+                      a: [0, null, 2, 1, 3, null, 2, null, 4, 3, 2, null, 1, null, 2, null],
+                      b: [3, null, 4, null, 5, 4, 3, null, 2, null, 3, 2, 1, null, 0, null] },
+                    { bpm: 138, chords: [[65, 4], [67, 4], [64, 3], [69, 3]], drums: 2,
+                      a: [2, 2, null, 3, null, 4, null, 3, 2, null, 1, null, 2, 3, null, null],
+                      b: [4, null, 3, 4, 5, null, 4, null, 3, 2, null, 3, null, 1, 2, null] },
+                    { bpm: 118, chords: [[57, 3], [65, 4], [60, 4], [67, 4]], drums: 1,
+                      a: [2, null, null, 1, 0, null, 1, null, 2, null, 3, null, 2, null, null, null],
+                      b: [4, null, 3, null, 2, null, 1, null, 2, null, null, 0, 1, null, null, null] },
+                    { bpm: 108, chords: [[57, 3], [64, 3], [65, 4], [67, 4]], drums: 0,
+                      a: [0, null, null, null, 2, null, null, 3, null, null, 2, null, null, null, null, null],
+                      b: [4, null, null, 3, null, null, 2, null, null, null, 1, null, null, null, null, null] },
+                    { bpm: 100, chords: [[62, 3], [57, 3], [58, 4], [60, 4]], drums: 0,
+                      a: [5, null, null, null, 4, null, null, null, 2, null, null, null, 3, null, null, null],
+                      b: [2, null, null, null, 3, null, 4, null, 5, null, null, null, null, null, null, null] }
+                ],
+
+                startMusic() {
+                    if (!this.musicOn) return;
                     this.init();
-                    if (!this.ctx) return;
-                    try {
-                        const now = this.ctx.currentTime;
-                        const osc = this.ctx.createOscillator();
-                        const gain = this.ctx.createGain();
-                        osc.type = 'triangle';
-                        osc.frequency.setValueAtTime(340, now);
-                        osc.frequency.exponentialRampToValueAtTime(110, now + 0.42);
-                        gain.gain.setValueAtTime(0.001, now);
-                        gain.gain.linearRampToValueAtTime(0.2, now + 0.03);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-                        osc.connect(gain);
-                        gain.connect(this.ctx.destination);
-                        osc.start(now);
-                        osc.stop(now + 0.46);
-                    } catch (e) {}
+                    if (!this.ctx || this.musicPlaying) return;
+                    this.musicPlaying = true;
+                    this.step = 0;
+                    this.musicPhase = this.pendingPhase;
+                    this.nextStepTime = this.ctx.currentTime + 0.1;
+                    const g = this.musicBus.gain;
+                    g.cancelScheduledValues(this.ctx.currentTime);
+                    g.setValueAtTime(g.value, this.ctx.currentTime);
+                    g.linearRampToValueAtTime(0.9, this.ctx.currentTime + 1.5);
+                    this.timer = setInterval(() => this.schedule(), 30);
+                },
+
+                stopMusic(fade) {
+                    if (!this.musicPlaying) return;
+                    this.musicPlaying = false;
+                    clearInterval(this.timer);
+                    this.timer = null;
+                    if (this.ctx) {
+                        const t = this.ctx.currentTime;
+                        const g = this.musicBus.gain;
+                        g.cancelScheduledValues(t);
+                        g.setValueAtTime(g.value, t);
+                        g.linearRampToValueAtTime(0, t + (fade || 0.3));
+                    }
+                },
+
+                setPhase(i) {
+                    this.pendingPhase = Math.max(0, Math.min(this.SONGS.length - 1, i));
+                },
+
+                schedule() {
+                    if (!this.ctx || this.ctx.state !== 'running') return;
+                    // Agenda só um pouco à frente; se a aba ficou parada, recomeça do agora em vez de despejar notas atrasadas.
+                    if (this.nextStepTime < this.ctx.currentTime - 0.2) this.nextStepTime = this.ctx.currentTime + 0.05;
+                    while (this.nextStepTime < this.ctx.currentTime + 0.12) {
+                        this.playStep(this.step, this.nextStepTime);
+                        const song = this.SONGS[this.musicPhase];
+                        this.nextStepTime += 60 / song.bpm / 4;
+                        this.step = (this.step + 1) % 64;
+                        if (this.step === 0 && this.pendingPhase !== this.musicPhase) this.musicPhase = this.pendingPhase;
+                    }
+                },
+
+                playStep(step, t) {
+                    const song = this.SONGS[this.musicPhase];
+                    const bar = step >> 4;
+                    const s = step & 15;
+                    const [root, third] = song.chords[bar];
+                    const tones = [0, third, 7, 12, 12 + third, 19].map((x) => root + x);
+                    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+                    const bus = this.musicBus;
+                    const len = 60 / song.bpm / 4;
+
+                    // Baixo (triângulo): fundamental e oitava em colcheias
+                    if (s % 2 === 0) {
+                        const m = root - 24 + (s % 4 === 2 ? 12 : 0);
+                        this.tone(hz(m), t, len * 1.8, { type: 'triangle', vol: 0.2, bus });
+                    }
+                    // Arpejo bem baixinho de fundo
+                    if (s % 2 === 1 || this.musicPhase >= 3) {
+                        this.tone(hz(tones[s % 4] - 12), t, len * 0.9, { type: 'pulse', vol: 0.025, bus });
+                    }
+                    // Melodia: motivo A nos compassos 1 e 3, B nos 2 e 4
+                    const motif = bar % 2 === 0 ? song.a : song.b;
+                    const idx = motif[s];
+                    if (idx !== null) {
+                        const lead = this.musicPhase >= 3 ? 'triangle' : 'square';
+                        this.tone(hz(tones[idx] + 12), t, len * 1.7, { type: lead, vol: lead === 'square' ? 0.045 : 0.1, bus });
+                    }
+                    // Bateria de ruído
+                    if (song.drums >= 1 && s % 4 === 2) this.noise(t, 0.04, { vol: 0.035, bus });
+                    if (song.drums >= 1 && (s === 0 || s === 8)) this.tone(150, t, 0.12, { type: 'triangle', slideTo: 45, vol: 0.22, bus });
+                    if (song.drums >= 2 && (s === 4 || s === 12)) this.noise(t, 0.09, { filter: 'bandpass', freq: 1800, vol: 0.06, bus });
                 }
             };
 
+            Sound.loadPrefs();
+
+            const musicToggle = document.getElementById('musicToggle');
+
+            function refreshAudioButtons() {
+                soundToggle.textContent = Sound.enabled ? '🔊' : '🔇';
+                soundToggle.classList.toggle('off', !Sound.enabled);
+                soundToggle.setAttribute('aria-pressed', String(Sound.enabled));
+                musicToggle.classList.toggle('off', !Sound.musicOn);
+                musicToggle.setAttribute('aria-pressed', String(Sound.musicOn));
+                musicToggle.title = Sound.musicOn ? 'Música ligada' : 'Música desligada';
+            }
+            refreshAudioButtons();
+
             soundToggle.addEventListener('click', () => {
                 Sound.enabled = !Sound.enabled;
-                soundToggle.textContent = Sound.enabled ? '🔊' : '🔇';
                 if (Sound.enabled) Sound.init();
+                Sound.savePrefs();
+                refreshAudioButtons();
+            });
+
+            musicToggle.addEventListener('click', () => {
+                Sound.musicOn = !Sound.musicOn;
+                if (Sound.musicOn && gameState === 'playing') Sound.startMusic();
+                if (!Sound.musicOn) Sound.stopMusic(0.2);
+                Sound.savePrefs();
+                refreshAudioButtons();
+            });
+
+            // Aba escondida (celular bloqueado, troca de app): silencia tudo; volta ao reabrir.
+            document.addEventListener('visibilitychange', () => {
+                if (!Sound.ctx) return;
+                if (document.hidden) Sound.ctx.suspend().catch(() => {});
+                else Sound.ctx.resume().catch(() => {});
             });
 
             // =========================================================================
@@ -704,6 +966,36 @@
             let windStreaks = [];
             let highestPlatformY = 0;
 
+            // Fases do céu por altura (metros). As cores se misturam aos poucos entre uma fase e a próxima.
+            const ZONES = [
+                { m: 0, name: 'Quintal', icon: '🏡', top: 0x38bdf8, bot: 0xdbf4ff, song: 0 },
+                { m: 150, name: 'Tarde', icon: '☀️', top: 0x1d6fe0, bot: 0xa9dcff, song: 1 },
+                { m: 350, name: 'Pôr do sol', icon: '🌅', top: 0x5b21b6, bot: 0xfb923c, song: 2 },
+                { m: 600, name: 'Noite', icon: '🌙', top: 0x1e1b4b, bot: 0x3b2a7a, song: 3 },
+                { m: 900, name: 'Céu estrelado', icon: '✨', top: 0x070b24, bot: 0x173a5c, song: 3 },
+                { m: 1300, name: 'Espaço', icon: '🚀', top: 0x010208, bot: 0x0b0f2a, song: 4 }
+            ];
+            const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+            let zoneIndex = 0;
+            let maxZoneIndex = 0;
+            let bgEvents = [];
+            let eventCooldown = 3;
+            let eventsSpawned = 0;
+            let lastEventType = '';
+            let farHills = null;
+            let nightAmt = 0; // 0 de dia, 1 à noite: realça o contorno dos jumps
+            let comboCount = 0;
+            let comboTimer = 0;
+            let nextMilestone = 100;
+            let bestAtStart = 0;
+            let recordAnnounced = false;
+            let shakeTimer = 0;
+            let bannerTimer = 0;
+
+            const zoneBanner = document.getElementById('zoneBanner');
+            const comboDisplay = document.getElementById('comboDisplay');
+
             const JUMP_ACCENTS = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#ec4899', '#8b5cf6'];
 
             // =========================================================================
@@ -721,14 +1013,63 @@
                 }
 
                 stars = [];
-                for (let i = 0; i < 65; i++) {
+                for (let i = 0; i < 110; i++) {
                     stars.push({
                         x: Math.random(),
                         y: Math.random(),
-                        r: 0.8 + Math.random() * 1.9,
-                        phase: Math.random() * Math.PI * 2
+                        r: 0.6 + Math.random() * 1.8,
+                        depth: 0.02 + Math.random() * 0.06, // paralaxe: estrela perto anda mais
+                        phase: Math.random() * Math.PI * 2,
+                        tint: Math.random() < 0.15 ? '#fde68a' : (Math.random() < 0.15 ? '#bae6fd' : '#ffffff')
                     });
                 }
+                buildHills();
+            }
+
+            // Morros e casinhas ao longe, desenhados uma vez numa tela própria (barato a cada quadro).
+            function buildHills() {
+                const h = 170;
+                const off = document.createElement('canvas');
+                off.width = W;
+                off.height = h;
+                const g = off.getContext('2d');
+                g.fillStyle = '#7dd3a8';
+                g.beginPath();
+                g.moveTo(0, h);
+                for (let x = 0; x <= W; x += 8) {
+                    g.lineTo(x, 70 + Math.sin(x * 0.012) * 26 + Math.sin(x * 0.031 + 1) * 12);
+                }
+                g.lineTo(W, h);
+                g.fill();
+                g.fillStyle = '#4fbf86';
+                g.beginPath();
+                g.moveTo(0, h);
+                for (let x = 0; x <= W; x += 8) {
+                    g.lineTo(x, 112 + Math.sin(x * 0.02 + 2) * 16 + Math.sin(x * 0.047) * 6);
+                }
+                g.lineTo(W, h);
+                g.fill();
+                // casinhas e árvores
+                for (let x = 18; x < W; x += 46 + Math.floor(Math.random() * 40)) {
+                    const base = 120 + Math.sin(x * 0.02 + 2) * 16;
+                    if (Math.random() < 0.5) {
+                        g.fillStyle = '#fef3c7';
+                        g.fillRect(x - 9, base - 14, 18, 14);
+                        g.fillStyle = '#ef8a6a';
+                        g.beginPath();
+                        g.moveTo(x - 12, base - 13);
+                        g.lineTo(x, base - 24);
+                        g.lineTo(x + 12, base - 13);
+                        g.fill();
+                    } else {
+                        g.fillStyle = '#2f9e6a';
+                        g.beginPath();
+                        g.arc(x, base - 14, 10, 0, Math.PI * 2);
+                        g.fill();
+                        g.fillRect(x - 1.5, base - 6, 3, 8);
+                    }
+                }
+                farHills = off;
             }
 
             function resetGame() {
@@ -739,6 +1080,20 @@
                 bonusPoints = 0;
                 score = 0;
                 scoreDisplay.textContent = '0';
+                zoneIndex = 0;
+                maxZoneIndex = 0;
+                bgEvents = [];
+                eventCooldown = 2.5;
+                eventsSpawned = 0;
+                lastEventType = '';
+                comboCount = 0;
+                comboTimer = 0;
+                nextMilestone = 100;
+                bestAtStart = bestScore;
+                recordAnnounced = false;
+                shakeTimer = 0;
+                comboDisplay.classList.add('hidden');
+                Sound.setPhase(0);
 
                 player = {
                     x: W * 0.5,
@@ -751,6 +1106,9 @@
                     happyTimer: 0,
                     ouchTimer: 0,
                     superTimer: 0,
+                    flyTimer: 0,
+                    shield: false,
+                    blinkTimer: 2 + Math.random() * 2,
                     squash: 0
                 };
 
@@ -773,24 +1131,35 @@
 
                 // Primeiro jump seguro logo acima do chão
                 const firstY = groundY - 78;
-                platforms.push(createPlatform(W * 0.5, firstY, 'normal'));
+                platforms.push(createPlatform(W * 0.5, firstY, 'normal', 0));
                 highestPlatformY = firstY;
 
                 generateWorldUpTo(cameraY - H * 1.2);
             }
 
             // Cria plataforma: 'normal' (jump), 'hammock' (rede de balanço) ou 'fake' (jump falso c/ injeção)
-            function createPlatform(x, y, type) {
+            // Acima de 120 m alguns jumps passam a andar de um lado para o outro.
+            function createPlatform(x, y, type, heightMeters) {
                 const isHammock = type === 'hammock';
                 const isFake = type === 'fake';
-                const width = isHammock ? 104 : 78;
+                const width = isHammock ? 104 : (type === 'cloud' ? 86 : 78);
+                let moveAmp = 0;
+                if (type === 'normal' && heightMeters >= 120 && Math.random() < Math.min(0.3, 0.12 + (heightMeters - 120) * 0.0004)) {
+                    moveAmp = Math.min(40 + Math.random() * 50, Math.max(0, W * 0.5 - width * 0.5 - 12));
+                    x = Math.max(width * 0.5 + 8 + moveAmp, Math.min(W - width * 0.5 - 8 - moveAmp, x));
+                }
 
                 return {
+                    baseX: x,
+                    moveAmp,
+                    moveSpeed: 0.8 + Math.random() * 0.9,
+                    movePhase: Math.random() * Math.PI * 2,
+                    gone: 0, // nuvem: some depois do primeiro pulo
                     x,
                     y,
                     width,
                     height: 18,
-                    type, // 'normal' | 'hammock' | 'fake'
+                    type, // 'normal' | 'hammock' | 'fake' | 'cloud'
                     accent: isFake ? '#dc2626' : JUMP_ACCENTS[Math.floor(Math.random() * JUMP_ACCENTS.length)],
                     bounceAnim: 0,
                     broken: false,
@@ -799,14 +1168,25 @@
             }
 
             // Cria itens coletáveis variados (sino, marshmallow, chocolate, pipoca) e às vezes mosquito
-            function createCollectible(x, y, allowMosquito) {
+            function createCollectible(x, y, allowMosquito, heightMeters) {
                 const roll = Math.random();
                 let type = 'bell';
                 let points = 50;
                 let color = '#fde047';
                 let label = '+50 🔔';
+                const power = Math.random();
 
-                if (allowMosquito && roll < 0.20) {
+                if (heightMeters >= 80 && power < 0.06) {
+                    type = 'shield';
+                    points = 0;
+                    color = '#a5f3fc';
+                    label = 'BOLHA! 🫧';
+                } else if (heightMeters >= 150 && power < 0.105) {
+                    type = 'balloon';
+                    points = 0;
+                    color = '#f472b6';
+                    label = 'VOANDO! 🎈';
+                } else if (allowMosquito && roll < 0.20) {
                     type = 'mosquito';
                     points = 0;
                     color = '#cbd5e1';
@@ -861,18 +1241,22 @@
 
                     // Rede de balanço aparece ocasionalmente a partir de 60m (11% de chance)
                     const isHammock = heightMeters >= 60 && Math.random() < 0.11;
-                    const safeType = isHammock ? 'hammock' : 'normal';
-                    const safeX = isHammock ? Math.max(66, Math.min(W - 66, nextX)) : nextX;
+                    // Nuvem fofa: aguenta um pulo só (a partir de 200 m)
+                    const isCloud = !isHammock && heightMeters >= 200 && Math.random() < 0.12;
+                    const safeType = isHammock ? 'hammock' : (isCloud ? 'cloud' : 'normal');
+                    const safeX0 = isHammock ? Math.max(66, Math.min(W - 66, nextX)) : nextX;
+                    const safePlat = createPlatform(safeX0, nextY, safeType, heightMeters);
+                    const safeX = safePlat.x;
 
-                    platforms.push(createPlatform(safeX, nextY, safeType));
+                    platforms.push(safePlat);
 
                     // Jump falso com injeção: obstáculo extra a partir de 90m (nunca bloqueia o único caminho)
-                    if (heightMeters >= 90 && Math.random() < Math.min(0.32, 0.14 + (heightMeters - 90) * 0.0012)) {
+                    if (heightMeters >= 90 && safePlat.moveAmp === 0 && Math.random() < Math.min(0.32, 0.14 + (heightMeters - 90) * 0.0012)) {
                         const sideOffset = safeX < W * 0.5 ? (95 + Math.random() * 80) : -(95 + Math.random() * 80);
                         const fakeX = Math.max(48, Math.min(W - 48, safeX + sideOffset));
                         if (Math.abs(fakeX - safeX) > 78) {
                             const fakeY = nextY + (Math.random() * 34 - 17);
-                            platforms.push(createPlatform(fakeX, fakeY, 'fake'));
+                            platforms.push(createPlatform(fakeX, fakeY, 'fake', heightMeters));
                         }
                     }
 
@@ -880,7 +1264,7 @@
                     if (Math.random() < 0.44) {
                         const itemX = Math.max(36, Math.min(W - 36, safeX + (Math.random() * 110 - 55)));
                         const itemY = nextY - 40 - Math.random() * 28;
-                        collectibles.push(createCollectible(itemX, itemY, heightMeters >= 40));
+                        collectibles.push(createCollectible(itemX, itemY, heightMeters >= 40, heightMeters));
                     }
 
                     highestPlatformY = nextY;
@@ -891,6 +1275,7 @@
             // 5. EFEITOS VISUAIS (PARTÍCULAS E TEXTOS FLUTUANTES)
             // =========================================================================
             function spawnParticles(x, y, color, count, sparkle) {
+                count = Math.min(count, 260 - particles.length);
                 for (let i = 0; i < count; i++) {
                     const angle = Math.random() * Math.PI * 2;
                     const speed = 60 + Math.random() * 180;
@@ -907,15 +1292,24 @@
                 }
             }
 
-            function spawnFloatingText(x, y, text, color) {
+            function spawnFloatingText(x, y, text, color, big) {
                 floatingTexts.push({
-                    x,
+                    x: big ? Math.max(90, Math.min(W - 90, x)) : x,
                     y,
                     text,
                     color,
-                    life: 0.9,
-                    maxLife: 0.9
+                    big: !!big,
+                    life: big ? 1.4 : 0.9,
+                    maxLife: big ? 1.4 : 0.9
                 });
+            }
+
+            function popShield() {
+                player.shield = false;
+                player.happyTimer = 0.4;
+                Sound.playShieldPop();
+                spawnParticles(player.x, player.y - 32, '#a5f3fc', 18, true);
+                spawnFloatingText(player.x, player.y - 80, 'Ufa! 🫧', '#a5f3fc');
             }
 
             // =========================================================================
@@ -953,6 +1347,20 @@
                     }
                 }
                 if (player.squash > 0) player.squash = Math.max(0, player.squash - dt * 5);
+                player.blinkTimer -= dt;
+                if (player.blinkTimer < -0.12) player.blinkTimer = 2 + Math.random() * 3;
+                if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+                if (comboTimer > 0) {
+                    comboTimer -= dt;
+                    if (comboTimer <= 0) {
+                        comboCount = 0;
+                        comboDisplay.classList.add('hidden');
+                    }
+                }
+                if (bannerTimer > 0) {
+                    bannerTimer -= dt;
+                    if (bannerTimer <= 0) zoneBanner.classList.remove('show');
+                }
 
                 // Movimento horizontal do jogador
                 if (input.left && !input.right) {
@@ -1029,22 +1437,43 @@
 
                 // Física vertical
                 const prevY = player.y;
-                player.vy += GRAVITY * dt;
+                if (player.flyTimer > 0) {
+                    // Balão de festa: sobe sozinho por um tempinho
+                    player.flyTimer = Math.max(0, player.flyTimer - dt);
+                    player.vy += (-560 - player.vy) * Math.min(1, dt * 4);
+                    if (player.flyTimer === 0) {
+                        player.vy = -420;
+                        spawnParticles(player.x, player.y - 92, '#f472b6', 12, true);
+                        Sound.playShieldPop();
+                    }
+                } else {
+                    player.vy += GRAVITY * dt;
+                }
                 player.y += player.vy * dt;
 
                 // Colisão com plataformas (somente quando está caindo)
                 if (player.vy > 0) {
                     for (let i = 0; i < platforms.length; i++) {
                         const p = platforms[i];
-                        if (p.broken) continue;
+                        if (p.broken || p.gone) continue;
 
                         const halfW = p.width * 0.5 + 10;
                         const withinX = player.x >= p.x - halfW && player.x <= p.x + halfW;
                         const crossedTop = prevY <= p.y + 10 && player.y >= p.y - 4;
 
                         if (withinX && crossedTop) {
-                            if (p.type === 'fake') {
+                            if (p.type === 'fake' && player.shield) {
+                                // A bolha protege: o jump quebra, mas o garoto quica nele
+                                p.broken = true;
+                                p.fallVy = 90;
+                                popShield();
+                                player.y = p.y;
+                                player.vy = JUMP_VELOCITY;
+                                player.squash = 1;
+                                break;
+                            } else if (p.type === 'fake') {
                                 // Jump falso com injeção: quebra e o garoto cai atravessando!
+                                shakeTimer = 0.25;
                                 p.broken = true;
                                 p.fallVy = 90;
                                 player.ouchTimer = 0.6;
@@ -1073,7 +1502,12 @@
                                 player.happyTimer = 0.25;
                                 p.bounceAnim = 1;
                                 Sound.playBounce();
-                                spawnParticles(p.x, p.y + 2, p.accent, 8, false);
+                                if (p.type === 'cloud') {
+                                    p.gone = 0.001;
+                                    spawnParticles(p.x, p.y + 2, '#ffffff', 14, true);
+                                } else {
+                                    spawnParticles(p.x, p.y + 2, p.accent, 8, false);
+                                }
                                 break;
                             }
                         }
@@ -1086,11 +1520,15 @@
                     if (p.bounceAnim > 0) {
                         p.bounceAnim = Math.max(0, p.bounceAnim - dt * 3.8);
                     }
+                    if (p.moveAmp > 0 && !p.broken) {
+                        p.x = p.baseX + Math.sin(gameTime * p.moveSpeed + p.movePhase) * p.moveAmp;
+                    }
                     if (p.broken) {
                         p.fallVy += 900 * dt;
                         p.y += p.fallVy * dt;
                     }
-                    if (p.y > cameraY + H + 120) {
+                    if (p.gone) p.gone += dt;
+                    if (p.y > cameraY + H + 120 || p.gone > 0.5) {
                         platforms.splice(i, 1);
                     }
                 }
@@ -1110,24 +1548,53 @@
                     const dx = player.x - item.x;
                     const dy = playerCenterY - item.y;
                     if (Math.hypot(dx, dy) < item.radius + 24) {
-                        if (item.type === 'mosquito') {
+                        if (item.type === 'mosquito' && player.flyTimer > 0) {
+                            // voando de balão o mosquito nem chega perto
+                            spawnParticles(item.x, item.y, '#cbd5e1', 8, false);
+                        } else if (item.type === 'mosquito' && player.shield) {
+                            popShield();
+                            spawnParticles(item.x, item.y, '#cbd5e1', 10, false);
+                        } else if (item.type === 'mosquito') {
                             const pushDir = player.x >= item.x ? 1 : -1;
                             player.vx = pushDir * 290;
                             player.ouchTimer = 0.45;
                             player.happyTimer = 0;
+                            shakeTimer = 0.2;
                             Sound.playMosquito();
                             spawnParticles(item.x, item.y, '#f87171', 10, false);
                             spawnFloatingText(item.x, item.y - 12, item.label, '#fca5a5');
+                        } else if (item.type === 'shield') {
+                            player.shield = true;
+                            player.happyTimer = 0.6;
+                            Sound.playShield();
+                            spawnParticles(item.x, item.y, item.color, 16, true);
+                            spawnFloatingText(item.x, item.y - 12, item.label, item.color);
+                        } else if (item.type === 'balloon') {
+                            player.flyTimer = 2.4;
+                            player.happyTimer = 2.4;
+                            Sound.playBalloon();
+                            spawnParticles(item.x, item.y, item.color, 16, true);
+                            spawnFloatingText(item.x, item.y - 12, item.label, item.color);
                         } else {
-                            bonusPoints += item.points;
+                            // Combo: doces pegos em sequência rendem mais (até x3)
+                            comboCount = comboTimer > 0 ? comboCount + 1 : 1;
+                            comboTimer = 2.4;
+                            const mult = 1 + 0.5 * (Math.min(comboCount, 5) - 1);
+                            const pts = Math.round(item.points * mult);
+                            bonusPoints += pts;
                             player.happyTimer = 0.45;
                             if (item.type === 'bell') {
                                 Sound.playBell();
                             } else {
-                                Sound.playTreat();
+                                Sound.playTreat(comboCount - 1);
                             }
                             spawnParticles(item.x, item.y, item.color, 14, true);
-                            spawnFloatingText(item.x, item.y - 12, item.label, item.color);
+                            const label = mult > 1 ? `+${pts} x${mult}` : item.label;
+                            spawnFloatingText(item.x, item.y - 12, label, item.color);
+                            if (comboCount >= 2) {
+                                comboDisplay.textContent = `COMBO x${mult}`;
+                                comboDisplay.classList.remove('hidden');
+                            }
                         }
                         collectibles.splice(i, 1);
                         continue;
@@ -1158,6 +1625,34 @@
                     bestScore = score;
                     bestDisplay.textContent = bestScore;
                 }
+                if (!recordAnnounced && bestAtStart > 0 && score > bestAtStart) {
+                    recordAnnounced = true;
+                    Sound.playRecord();
+                    spawnFloatingText(player.x, player.y - 90, 'NOVO RECORDE! 🏆', '#fde047', true);
+                }
+                if (maxHeightPx / 10 >= nextMilestone) {
+                    const reached = Math.floor(maxHeightPx / 1000) * 100; // um aviso só, mesmo se pular várias marcas de uma vez
+                    Sound.playMilestone();
+                    spawnFloatingText(W * 0.5, player.y - 110, `${reached} m!`, '#ffffff', true);
+                    nextMilestone = reached + 100;
+                }
+
+                // Fase do céu: anuncia, troca a música e libera os enfeites de fundo daquela altura
+                const altM = Math.max(0, -cameraY) / 10;
+                let z = 0;
+                while (z + 1 < ZONES.length && altM >= ZONES[z + 1].m) z++;
+                if (z !== zoneIndex) {
+                    zoneIndex = z;
+                    Sound.setPhase(ZONES[z].song);
+                    if (z > maxZoneIndex) {
+                        maxZoneIndex = z;
+                        zoneBanner.textContent = `${ZONES[z].icon} ${ZONES[z].name}`;
+                        zoneBanner.classList.add('show');
+                        bannerTimer = 2.6;
+                        Sound.playMilestone();
+                    }
+                }
+                updateEvents(dt, altM);
 
                 // Atualiza partículas
                 for (let i = particles.length - 1; i >= 0; i--) {
@@ -1194,7 +1689,18 @@
                     localStorage.setItem('pulaJumpBest', String(bestScore));
                 } catch (e) {}
 
-                Sound.playGameOver();
+                Sound.stopMusic(0.6);
+                const isRecord = score > bestAtStart && score > 0;
+                if (isRecord) Sound.playRecord();
+                else Sound.playGameOver();
+                document.getElementById('recordBadge').classList.toggle('hidden', !isRecord);
+                document.getElementById('gameOverMsg').textContent = isRecord
+                    ? 'Você foi mais alto do que nunca!'
+                    : 'Que salto incrível! Tente ir ainda mais alto.';
+                document.getElementById('finalHeight').textContent = `${Math.floor(maxHeightPx / 10)} m`;
+                document.getElementById('finalZone').textContent = `${ZONES[maxZoneIndex].icon} ${ZONES[maxZoneIndex].name}`;
+                comboDisplay.classList.add('hidden');
+                zoneBanner.classList.remove('show');
                 finalScoreEl.textContent = score;
                 finalBestEl.textContent = bestScore;
                 gameOverOverlay.classList.remove('hidden');
@@ -1212,23 +1718,24 @@
                 return `rgb(${rr}, ${rg}, ${rb})`;
             }
 
+            function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+            function smooth(a, b, v) { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); }
+
+            // Cor do céu na altura m: fica na cor da fase e só mistura com a próxima no último trecho.
+            function skyColors(m) {
+                let i = 0;
+                while (i + 1 < ZONES.length && m >= ZONES[i + 1].m) i++;
+                const a = ZONES[i];
+                const b = ZONES[Math.min(i + 1, ZONES.length - 1)];
+                const t = b === a ? 0 : smooth(0.45, 1, (m - a.m) / (b.m - a.m));
+                return [lerpColor(a.top, b.top, t), lerpColor(a.bot, b.bot, t)];
+            }
+
             function drawBackground() {
                 const alt = Math.max(0, -cameraY);
-                let topColor, botColor;
-
-                if (alt < 2200) {
-                    const t = alt / 2200;
-                    topColor = lerpColor(0x38bdf8, 0x1d4ed8, t);
-                    botColor = lerpColor(0xbae6fd, 0x93c5fd, t);
-                } else if (alt < 5000) {
-                    const t = (alt - 2200) / 2800;
-                    topColor = lerpColor(0x1d4ed8, 0x312e81, t);
-                    botColor = lerpColor(0x93c5fd, 0xfb923c, t);
-                } else {
-                    const t = Math.min(1, (alt - 5000) / 3000);
-                    topColor = lerpColor(0x312e81, 0x020617, t);
-                    botColor = lerpColor(0xfb923c, 0x0f172a, t);
-                }
+                const m = alt / 10;
+                const [topColor, botColor] = skyColors(m);
+                nightAmt = smooth(480, 700, m);
 
                 const grad = ctx.createLinearGradient(0, 0, 0, H);
                 grad.addColorStop(0, topColor);
@@ -1236,29 +1743,112 @@
                 ctx.fillStyle = grad;
                 ctx.fillRect(0, 0, W, H);
 
-                // Estrelas no céu alto / espaço
-                const starAlpha = Math.max(0, Math.min(1, (alt - 3200) / 2400));
+                // Estrelas (aparecem no fim do pôr do sol), com paralaxe e brilho piscando
+                const starAlpha = smooth(480, 780, m);
                 if (starAlpha > 0.02) {
                     for (let i = 0; i < stars.length; i++) {
                         const s = stars[i];
                         const twinkle = 0.55 + 0.45 * Math.sin(gameTime * 3 + s.phase);
-                        ctx.fillStyle = `rgba(255, 255, 255, ${starAlpha * twinkle})`;
-                        ctx.beginPath();
-                        ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
-                        ctx.fill();
+                        const sy = ((s.y * H + alt * s.depth) % H + H) % H;
+                        ctx.globalAlpha = starAlpha * twinkle;
+                        ctx.fillStyle = s.tint;
+                        ctx.fillRect(s.x * W, sy, s.r * 1.6, s.r * 1.6);
                     }
+                    ctx.globalAlpha = 1;
                 }
 
-                // Nuvens no céu mais baixo
-                const cloudAlpha = Math.max(0, 1 - alt / 5200);
+                // Sol: desce devagar até o horizonte e fica laranja no pôr do sol
+                const sunAlpha = 1 - smooth(470, 600, m);
+                if (sunAlpha > 0.02) {
+                    const sp = smooth(0, 560, m);
+                    const sx = W * (0.8 - sp * 0.25);
+                    const sy = H * (0.16 + sp * 0.62);
+                    const r = 30 + sp * 14;
+                    const sunCol = sp < 0.5 ? lerpColor(0xfff3a3, 0xffc24d, sp * 2) : lerpColor(0xffc24d, 0xff6a3d, (sp - 0.5) * 2);
+                    const glow = ctx.createRadialGradient(sx, sy, r * 0.6, sx, sy, r * 3.2);
+                    glow.addColorStop(0, 'rgba(255, 230, 150, 0.45)');
+                    glow.addColorStop(1, 'rgba(255, 230, 150, 0)');
+                    ctx.globalAlpha = sunAlpha;
+                    ctx.fillStyle = glow;
+                    ctx.fillRect(sx - r * 3.2, sy - r * 3.2, r * 6.4, r * 6.4);
+                    ctx.fillStyle = sunCol;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+
+                // Lua com crateras na noite
+                const moonAlpha = smooth(540, 680, m) * (1 - smooth(1250, 1450, m));
+                if (moonAlpha > 0.02) {
+                    const mx = W * 0.2;
+                    const my = H * 0.14 + Math.min(H * 0.25, (m - 540) * 0.12);
+                    ctx.globalAlpha = moonAlpha;
+                    ctx.fillStyle = 'rgba(254, 249, 195, 0.18)';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 48, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fef9c3';
+                    ctx.beginPath();
+                    ctx.arc(mx, my, 28, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = 'rgba(202, 196, 150, 0.7)';
+                    ctx.beginPath();
+                    ctx.arc(mx - 8, my - 6, 6, 0, Math.PI * 2);
+                    ctx.arc(mx + 9, my + 4, 4.5, 0, Math.PI * 2);
+                    ctx.arc(mx - 2, my + 12, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                }
+
+                // Planeta com anéis lá longe, no espaço
+                const planetAlpha = smooth(1250, 1450, m);
+                if (planetAlpha > 0.02) {
+                    const px = W * 0.74;
+                    const py = H * 0.3 + ((alt * 0.01) % (H * 0.5));
+                    ctx.globalAlpha = planetAlpha;
+                    ctx.fillStyle = '#f0abfc';
+                    ctx.beginPath();
+                    ctx.arc(px, py, 34, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#d946ef';
+                    ctx.beginPath();
+                    ctx.arc(px + 8, py + 6, 30, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#fde68a';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.ellipse(px, py, 60, 14, -0.3, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.globalAlpha = 1;
+                }
+
+                // Morros e casinhas ao longe (paralaxe lenta perto do chão)
+                if (farHills) {
+                    const hy = H - 36 - farHills.height + 30 - cameraY * 0.18;
+                    if (hy < H) ctx.drawImage(farHills, 0, hy);
+                }
+
+                // Nuvens: brancas de dia, rosadas no pôr do sol, somem à noite
+                const cloudAlpha = 1 - smooth(560, 760, m);
                 if (cloudAlpha > 0.02) {
-                    ctx.fillStyle = `rgba(255, 255, 255, ${0.72 * cloudAlpha})`;
+                    const warm = smooth(300, 480, m);
+                    const top = lerpColor(0xffffff, 0xffd1dc, warm);
+                    const shade = lerpColor(0xdbeafe, 0xf9a8d4, warm);
                     for (let i = 0; i < clouds.length; i++) {
                         const c = clouds[i];
                         const cy = ((c.y - cameraY * 0.2) % (H + 140) + (H + 140)) % (H + 140) - 70;
                         ctx.save();
+                        ctx.globalAlpha = 0.85 * cloudAlpha;
                         ctx.translate(c.x, cy);
                         ctx.scale(c.scale, c.scale);
+                        ctx.fillStyle = shade;
+                        ctx.beginPath();
+                        ctx.arc(2, 5, 22, 0, Math.PI * 2);
+                        ctx.arc(22, -1, 26, 0, Math.PI * 2);
+                        ctx.arc(46, 5, 20, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = top;
                         ctx.beginPath();
                         ctx.arc(0, 0, 22, 0, Math.PI * 2);
                         ctx.arc(20, -6, 26, 0, Math.PI * 2);
@@ -1267,7 +1857,434 @@
                         ctx.restore();
                     }
                 }
+
+                drawEvents(m);
             }
+
+            // =========================================================================
+            // 7b. ENFEITES DE FUNDO RAROS (aparecem de vez em quando, conforme a altura)
+            // =========================================================================
+            const EVENT_TYPES = {
+                towers: [0, 420], train: [20, 900], plane: [0, 550], birds: [0, 380], kite: [0, 260],
+                balloon: [60, 1000], shootingStar: [560, 99999], aurora: [800, 1700], comet: [1000, 99999],
+                satellite: [1150, 99999], ufo: [1250, 99999], astronaut: [1350, 99999]
+            };
+
+            function spawnEvent(type) {
+                const fromLeft = Math.random() < 0.5;
+                const dir = fromLeft ? 1 : -1;
+                const ev = { type, age: 0, life: 30, cam0: cameraY, f: 0.15, sy: H * (0.1 + Math.random() * 0.3), dir, seed: Math.random() * 10 };
+                const edge = (w) => (fromLeft ? -w : W + w);
+                if (type === 'towers') {
+                    ev.sy = H * 0.15; ev.f = 0.32; ev.x = 0; ev.vx = 0; ev.life = 60;
+                } else if (type === 'train') {
+                    ev.x = edge(300); ev.vx = 34 * dir; ev.f = 0.1; ev.life = 60;
+                } else if (type === 'plane') {
+                    ev.x = edge(40); ev.vx = 95 * dir; ev.f = 0.25;
+                } else if (type === 'birds') {
+                    ev.x = edge(90); ev.vx = 55 * dir; ev.f = 0.2;
+                } else if (type === 'kite') {
+                    ev.x = W * (0.2 + Math.random() * 0.6); ev.vx = 0; ev.f = 0.3; ev.life = 16;
+                } else if (type === 'balloon') {
+                    ev.x = W * (0.15 + Math.random() * 0.7); ev.vx = 8 * dir; ev.f = 0.18; ev.sy = H * 0.05; ev.life = 40;
+                    ev.colors = [['#ef4444', '#fde047'], ['#3b82f6', '#f0f9ff'], ['#22c55e', '#fef08a']][Math.floor(Math.random() * 3)];
+                } else if (type === 'shootingStar') {
+                    ev.x = W * (0.3 + Math.random() * 0.7); ev.sy = H * Math.random() * 0.3; ev.vx = -460; ev.vy = 230; ev.f = 0; ev.life = 1.1;
+                } else if (type === 'aurora') {
+                    ev.x = 0; ev.vx = 0; ev.f = 0; ev.sy = H * 0.08; ev.life = 12;
+                } else if (type === 'comet') {
+                    ev.x = edge(60); ev.vx = 70 * dir; ev.f = 0.06;
+                } else if (type === 'satellite') {
+                    ev.x = edge(40); ev.vx = 26 * dir; ev.f = 0.08; ev.life = 40;
+                } else if (type === 'ufo') {
+                    ev.x = edge(50); ev.vx = 48 * dir; ev.f = 0.12;
+                } else if (type === 'astronaut') {
+                    ev.x = edge(40); ev.vx = 20 * dir; ev.f = 0.08; ev.life = 40;
+                }
+                bgEvents.push(ev);
+                lastEventType = type;
+                eventsSpawned++;
+            }
+
+            function updateEvents(dt, m) {
+                for (let i = bgEvents.length - 1; i >= 0; i--) {
+                    const ev = bgEvents[i];
+                    ev.age += dt;
+                    ev.x += ev.vx * dt;
+                    if (ev.vy) ev.sy += ev.vy * dt;
+                    if (ev.type === 'balloon') ev.sy -= 6 * dt;
+                    const y = ev.sy + (ev.cam0 - cameraY) * ev.f;
+                    const out = ev.age > ev.life || y > H + 260 || (ev.vx > 0 && ev.x > W + 340) || (ev.vx < 0 && ev.x < -340);
+                    if (out) bgEvents.splice(i, 1);
+                }
+                eventCooldown -= dt;
+                if (eventCooldown > 0 || bgEvents.length >= 2) return;
+                eventCooldown = 5 + Math.random() * 6;
+                // As duas primeiras da partida são as pedidas: torres de energia e o trem voador
+                const wish = eventsSpawned === 0 ? 'towers' : (eventsSpawned === 1 ? 'train' : null);
+                const ok = (t) => m >= EVENT_TYPES[t][0] && m < EVENT_TYPES[t][1] && !bgEvents.some((e) => e.type === t);
+                if (wish && ok(wish)) return spawnEvent(wish);
+                const pool = Object.keys(EVENT_TYPES).filter((t) => ok(t) && t !== lastEventType);
+                if (pool.length) spawnEvent(pool[Math.floor(Math.random() * pool.length)]);
+            }
+
+            function drawEvents(m) {
+                const night = smooth(480, 680, m);
+                for (let i = 0; i < bgEvents.length; i++) {
+                    const ev = bgEvents[i];
+                    const y = ev.sy + (ev.cam0 - cameraY) * ev.f;
+                    const fd = Math.min(1.2, ev.life / 3);
+                    const fade = Math.min(1, ev.age / fd, (ev.life - ev.age) / fd);
+                    if (fade <= 0) continue;
+                    ctx.save();
+                    ctx.globalAlpha = fade;
+                    const fn = EVENT_DRAW[ev.type];
+                    if (fn) fn(ev, ev.x, y, night);
+                    ctx.restore();
+                }
+            }
+
+            const EVENT_DRAW = {
+                // Duas torres de energia altonas com cabos (e passarinhos no fio)
+                towers(ev, x, y, night) {
+                    ctx.globalAlpha *= 0.6;
+                    const col = night > 0.5 ? '#94a3b8' : '#475569';
+                    const xs = [W * 0.14, W * 0.86];
+                    ctx.strokeStyle = col;
+                    ctx.lineWidth = 2;
+                    xs.forEach((tx) => {
+                        ctx.beginPath();
+                        ctx.moveTo(tx - 4, y);
+                        ctx.lineTo(tx - 26, y + 900);
+                        ctx.moveTo(tx + 4, y);
+                        ctx.lineTo(tx + 26, y + 900);
+                        for (let k = 0; k < 18; k++) {
+                            const a = y + 20 + k * 48;
+                            const wa = 4 + (k * 48 + 20) * 22 / 900;
+                            const wb = 4 + ((k + 1) * 48 + 20) * 22 / 900;
+                            ctx.moveTo(tx - wa, a);
+                            ctx.lineTo(tx + wb, a + 48);
+                            ctx.moveTo(tx + wa, a);
+                            ctx.lineTo(tx - wb, a + 48);
+                        }
+                        ctx.moveTo(tx - 34, y + 22); ctx.lineTo(tx + 34, y + 22);
+                        ctx.moveTo(tx - 26, y + 60); ctx.lineTo(tx + 26, y + 60);
+                        ctx.stroke();
+                    });
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    [22, 60].forEach((dy, k) => {
+                        const w = k ? 26 : 34;
+                        ctx.moveTo(-20, y + dy + 30);
+                        ctx.quadraticCurveTo((xs[0] - w) / 2, y + dy + 46, xs[0] - w, y + dy);
+                        ctx.moveTo(xs[0] + w, y + dy);
+                        ctx.quadraticCurveTo(W * 0.5, y + dy + 46, xs[1] - w, y + dy);
+                        ctx.moveTo(xs[1] + w, y + dy);
+                        ctx.quadraticCurveTo((xs[1] + w + W + 20) / 2, y + dy + 46, W + 20, y + dy + 30);
+                    });
+                    ctx.stroke();
+                    // passarinhos no fio do meio
+                    ctx.fillStyle = col;
+                    [0.42, 0.47, 0.58].forEach((fx, k) => {
+                        const bx = W * fx;
+                        const by = y + 22 + 44 - 4 - Math.abs(fx - 0.5) * 40;
+                        const hop = Math.max(0, Math.sin(gameTime * 3 + k * 2)) * 3;
+                        ctx.beginPath();
+                        ctx.ellipse(bx, by - hop, 5, 4, 0, 0, Math.PI * 2);
+                        ctx.arc(bx + 4, by - 4 - hop, 2.8, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                },
+
+                // Trem voando devagar, com fumacinha e janelas acesas à noite
+                train(ev, x, y, night) {
+                    const bob = Math.sin(gameTime * 1.3 + ev.seed) * 5;
+                    ctx.translate(x, y + bob);
+                    ctx.scale(ev.dir, 1);
+                    const winCol = night > 0.4 ? '#fde047' : '#bae6fd';
+                    const cars = ['#2563eb', '#16a34a', '#f59e0b'];
+                    for (let c = 0; c < 3; c++) {
+                        const cx = -70 - c * 66;
+                        ctx.fillStyle = cars[c];
+                        ctx.beginPath();
+                        ctx.roundRect(cx - 28, -22, 58, 26, 5);
+                        ctx.fill();
+                        ctx.fillStyle = winCol;
+                        for (let w = 0; w < 3; w++) ctx.fillRect(cx - 21 + w * 17, -16, 11, 9);
+                        ctx.fillStyle = '#1e293b';
+                        ctx.beginPath();
+                        ctx.arc(cx - 15, 6, 5, 0, Math.PI * 2);
+                        ctx.arc(cx + 17, 6, 5, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillRect(cx + 30, -8, 8, 3);
+                    }
+                    // locomotiva
+                    ctx.fillStyle = '#dc2626';
+                    ctx.beginPath();
+                    ctx.roundRect(-30, -26, 52, 30, 6);
+                    ctx.fill();
+                    ctx.fillStyle = '#b91c1c';
+                    ctx.beginPath();
+                    ctx.roundRect(-30, -40, 22, 16, 3);
+                    ctx.fill();
+                    ctx.fillStyle = winCol;
+                    ctx.fillRect(-26, -36, 14, 9);
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(6, -40, 9, 15);
+                    ctx.beginPath();
+                    ctx.moveTo(22, -2); ctx.lineTo(34, 6); ctx.lineTo(22, 6);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(-16, 6, 7, 0, Math.PI * 2);
+                    ctx.arc(10, 6, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                    // farol
+                    ctx.fillStyle = '#fde047';
+                    ctx.beginPath();
+                    ctx.arc(22, -14, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    // fumaça subindo da chaminé
+                    for (let k = 0; k < 4; k++) {
+                        const t = (gameTime * 0.8 + k / 4) % 1;
+                        ctx.fillStyle = `rgba(255, 255, 255, ${0.7 * (1 - t)})`;
+                        ctx.beginPath();
+                        ctx.arc(10 - t * 40, -46 - t * 36, 5 + t * 10, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    // nuvenzinhas embaixo das rodas (o trem anda nas nuvens)
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+                    for (let k = 0; k < 7; k++) {
+                        ctx.beginPath();
+                        ctx.arc(20 - k * 38, 14 + Math.sin(gameTime * 2 + k) * 2, 12, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                },
+
+                // Avião de papel fazendo ondas
+                plane(ev, x, y) {
+                    const wave = Math.sin(ev.age * 2.2 + ev.seed) * 30;
+                    ctx.translate(x, y + wave);
+                    ctx.scale(ev.dir, 1);
+                    ctx.rotate(Math.cos(ev.age * 2.2 + ev.seed) * 0.35);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(18, 0); ctx.lineTo(-16, -10); ctx.lineTo(-8, 0); ctx.lineTo(-16, 8);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(18, 0); ctx.lineTo(-8, 0);
+                    ctx.stroke();
+                },
+
+                // Bando de passarinhos em V
+                birds(ev, x, y) {
+                    ctx.strokeStyle = '#334155';
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                    for (let k = 0; k < 5; k++) {
+                        const row = Math.ceil(k / 2);
+                        const side = k % 2 ? -1 : 1;
+                        const bx = x - ev.dir * row * 18;
+                        const by = y + side * row * 12;
+                        const flap = Math.sin(gameTime * 9 + k) * 5;
+                        ctx.beginPath();
+                        ctx.moveTo(bx - 7, by - flap);
+                        ctx.quadraticCurveTo(bx - 3, by - 3, bx, by);
+                        ctx.quadraticCurveTo(bx + 3, by - 3, bx + 7, by - flap);
+                        ctx.stroke();
+                    }
+                },
+
+                // Pipa colorida balançando, com rabiola
+                kite(ev, x, y) {
+                    const sway = Math.sin(gameTime * 1.4 + ev.seed) * 18;
+                    const kx = x + sway;
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(kx, y + 18);
+                    ctx.quadraticCurveTo(kx + 30, y + 200, x - 40, H + 20);
+                    ctx.stroke();
+                    ctx.save();
+                    ctx.translate(kx, y);
+                    ctx.rotate(sway * 0.01);
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.beginPath();
+                    ctx.moveTo(0, -22); ctx.lineTo(16, 0); ctx.lineTo(0, 20); ctx.lineTo(-16, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = '#fde047';
+                    ctx.beginPath();
+                    ctx.moveTo(0, -22); ctx.lineTo(16, 0); ctx.lineTo(0, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                    ctx.fillStyle = '#38bdf8';
+                    for (let k = 1; k <= 4; k++) {
+                        const tx = kx + Math.sin(gameTime * 3 + k) * 6 * k * 0.6;
+                        ctx.beginPath();
+                        ctx.moveTo(tx, y + 20 + k * 12);
+                        ctx.lineTo(tx - 5, y + 26 + k * 12);
+                        ctx.lineTo(tx + 5, y + 26 + k * 12);
+                        ctx.fill();
+                    }
+                },
+
+                // Balão de ar quente listrado subindo devagar
+                balloon(ev, x, y) {
+                    ctx.translate(x, y + Math.sin(gameTime + ev.seed) * 4);
+                    const [c1, c2] = ev.colors;
+                    ctx.fillStyle = c1;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 26, Math.PI, 0);
+                    ctx.quadraticCurveTo(26, 18, 7, 34);
+                    ctx.lineTo(-7, 34);
+                    ctx.quadraticCurveTo(-26, 18, -26, 0);
+                    ctx.fill();
+                    ctx.fillStyle = c2;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 4, 9, 29, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#78350f';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(-7, 34); ctx.lineTo(-6, 44);
+                    ctx.moveTo(7, 34); ctx.lineTo(6, 44);
+                    ctx.stroke();
+                    ctx.fillStyle = '#a16207';
+                    ctx.fillRect(-7, 44, 14, 10);
+                },
+
+                shootingStar(ev, x, y) {
+                    const g = ctx.createLinearGradient(x, y, x + 90, y - 45);
+                    g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+                    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                    ctx.strokeStyle = g;
+                    ctx.lineWidth = 2.5;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x + 90, y - 45);
+                    ctx.stroke();
+                },
+
+                // Aurora: faixas verdes e roxas ondulando no céu
+                aurora(ev, x, y) {
+                    const env = Math.sin(Math.PI * clamp01(ev.age / ev.life));
+                    const bands = [['rgba(74, 222, 128, 0.22)', 0], ['rgba(168, 85, 247, 0.18)', 26], ['rgba(45, 212, 191, 0.16)', 50]];
+                    ctx.globalAlpha = env;
+                    bands.forEach(([col, off], k) => {
+                        ctx.fillStyle = col;
+                        ctx.beginPath();
+                        ctx.moveTo(0, y + off);
+                        for (let px = 0; px <= W; px += 20) {
+                            ctx.lineTo(px, y + off + Math.sin(px * 0.018 + gameTime * (0.6 + k * 0.2)) * 22);
+                        }
+                        for (let px = W; px >= 0; px -= 20) {
+                            ctx.lineTo(px, y + off + 70 + Math.sin(px * 0.022 + gameTime * 0.5 + k) * 16);
+                        }
+                        ctx.closePath();
+                        ctx.fill();
+                    });
+                },
+
+                comet(ev, x, y) {
+                    ctx.fillStyle = 'rgba(165, 243, 252, 0.25)';
+                    ctx.beginPath();
+                    ctx.moveTo(x, y - 7);
+                    ctx.lineTo(x - ev.dir * 110, y - 2);
+                    ctx.lineTo(x, y + 7);
+                    ctx.fill();
+                    ctx.fillStyle = '#ecfeff';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                },
+
+                satellite(ev, x, y) {
+                    ctx.translate(x, y);
+                    ctx.rotate(ev.age * 0.2);
+                    ctx.fillStyle = '#1d4ed8';
+                    ctx.fillRect(-30, -6, 20, 12);
+                    ctx.fillRect(10, -6, 20, 12);
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.fillRect(-10, -8, 20, 16);
+                    ctx.fillStyle = Math.sin(gameTime * 6) > 0 ? '#ef4444' : '#7f1d1d';
+                    ctx.beginPath();
+                    ctx.arc(0, -11, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                },
+
+                // Disco voador simpático com um ET dando tchau
+                ufo(ev, x, y) {
+                    const hy = y + Math.sin(gameTime * 2 + ev.seed) * 8;
+                    const beam = ctx.createLinearGradient(0, hy, 0, hy + 90);
+                    beam.addColorStop(0, 'rgba(217, 249, 157, 0.45)');
+                    beam.addColorStop(1, 'rgba(217, 249, 157, 0)');
+                    ctx.fillStyle = beam;
+                    ctx.beginPath();
+                    ctx.moveTo(x - 10, hy + 8); ctx.lineTo(x + 10, hy + 8);
+                    ctx.lineTo(x + 34, hy + 90); ctx.lineTo(x - 34, hy + 90);
+                    ctx.fill();
+                    ctx.fillStyle = 'rgba(186, 230, 253, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(x, hy - 4, 14, Math.PI, 0);
+                    ctx.fill();
+                    ctx.fillStyle = '#84cc16';
+                    ctx.beginPath();
+                    ctx.arc(x, hy - 6, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    const wave = Math.sin(gameTime * 8) * 0.5;
+                    ctx.strokeStyle = '#84cc16';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(x + 5, hy - 6);
+                    ctx.lineTo(x + 11 + wave * 3, hy - 14);
+                    ctx.stroke();
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.beginPath();
+                    ctx.ellipse(x, hy + 2, 32, 9, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    for (let k = -2; k <= 2; k++) {
+                        ctx.fillStyle = (Math.floor(gameTime * 4) + k) % 2 ? '#fde047' : '#f472b6';
+                        ctx.beginPath();
+                        ctx.arc(x + k * 12, hy + 3, 2.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                },
+
+                // Astronauta flutuando e dando tchau
+                astronaut(ev, x, y) {
+                    ctx.translate(x, y);
+                    ctx.rotate(Math.sin(ev.age * 0.5) * 0.4);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.roundRect(-10, -2, 20, 22, 6);
+                    ctx.fill(); ctx.stroke();
+                    ctx.beginPath();
+                    ctx.arc(0, -10, 11, 0, Math.PI * 2);
+                    ctx.fill(); ctx.stroke();
+                    ctx.fillStyle = '#0ea5e9';
+                    ctx.beginPath();
+                    ctx.roundRect(-7, -15, 14, 9, 4);
+                    ctx.fill();
+                    ctx.strokeStyle = '#f8fafc';
+                    ctx.lineWidth = 5;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(9, 2);
+                    ctx.lineTo(17, -8 + Math.sin(gameTime * 6) * 4);
+                    ctx.moveTo(-9, 4); ctx.lineTo(-15, 12);
+                    ctx.moveTo(-5, 20); ctx.lineTo(-7, 28);
+                    ctx.moveTo(5, 20); ctx.lineTo(8, 28);
+                    ctx.stroke();
+                }
+            };
 
             function drawGround() {
                 const screenGroundY = groundY - cameraY;
@@ -1295,6 +2312,52 @@
 
                 ctx.save();
                 ctx.translate(p.x, sy);
+
+                if (p.type === 'cloud') {
+                    // --- NUVEM FOFA (aguenta um pulo só) ---
+                    const puff = 1 + (p.gone ? p.gone * 1.2 : Math.sin(p.bounceAnim * Math.PI) * 0.08);
+                    ctx.globalAlpha = p.gone ? Math.max(0, 1 - p.gone * 2) : 1;
+                    ctx.scale(puff, puff);
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.beginPath();
+                    ctx.arc(-24, 6, 14, 0, Math.PI * 2);
+                    ctx.arc(0, 4, 19, 0, Math.PI * 2);
+                    ctx.arc(24, 6, 14, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(-24, 2, 13, 0, Math.PI * 2);
+                    ctx.arc(0, -1, 18, 0, Math.PI * 2);
+                    ctx.arc(24, 2, 13, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath();
+                    ctx.arc(-6, 0, 1.8, 0, Math.PI * 2);
+                    ctx.arc(6, 0, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#334155';
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.arc(0, 3, 3.5, 0.2, Math.PI - 0.2);
+                    ctx.stroke();
+                    ctx.restore();
+                    return;
+                }
+
+                if (p.moveAmp > 0 && !p.broken) {
+                    // tracinhos de movimento atrás do jump que anda
+                    const v = Math.cos(gameTime * p.moveSpeed + p.movePhase);
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                    ctx.lineWidth = 2;
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    for (let k = 0; k < 2; k++) {
+                        const lx = -Math.sign(v) * (p.width * 0.5 + 6 + k * 8);
+                        ctx.moveTo(lx, -2 + k * 8);
+                        ctx.lineTo(lx - Math.sign(v) * 10 * Math.abs(v), -2 + k * 8);
+                    }
+                    ctx.stroke();
+                }
 
                 if (p.type === 'hammock') {
                     // --- REDE DE BALANÇO (SUPER SALTO) ---
@@ -1383,6 +2446,11 @@
                     ctx.beginPath();
                     ctx.ellipse(0, 4, hw, 10, 0, 0, Math.PI * 2);
                     ctx.fill();
+                    if (nightAmt > 0.05) {
+                        ctx.strokeStyle = `rgba(226, 232, 240, ${0.75 * nightAmt})`;
+                        ctx.lineWidth = 1.6;
+                        ctx.stroke();
+                    }
 
                     // Borda colorida (capa de molas)
                     ctx.strokeStyle = p.accent;
@@ -1572,6 +2640,29 @@
                     ctx.fillRect(-6, -5, 4, 17);
                     ctx.fillRect(2, -5, 4, 17);
 
+                } else if (item.type === 'shield') {
+                    // Bolha de sabão protetora
+                    const wob = Math.sin(gameTime * 4 + item.phase) * 1.5;
+                    ctx.fillStyle = 'rgba(165, 243, 252, 0.28)';
+                    ctx.strokeStyle = '#67e8f9';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 16 + wob, 16 - wob, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.beginPath();
+                    ctx.ellipse(-6, -6, 4.5, 2.6, -0.7, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(244, 114, 182, 0.7)';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 11, 0.3, 1.4);
+                    ctx.stroke();
+
+                } else if (item.type === 'balloon') {
+                    drawPartyBalloon(0, 0, 1);
+
                 } else if (item.type === 'mosquito') {
                     // Mosquito cartoon em zigue-zague
                     const flyDir = Math.cos(gameTime * 5.2 + item.phase) >= 0 ? 1 : -1;
@@ -1656,9 +2747,61 @@
                 ctx.restore();
             }
 
+            // Balão de festa (item e também o que carrega o garoto)
+            function drawPartyBalloon(x, y, scale) {
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.moveTo(0, 14);
+                ctx.quadraticCurveTo(5, 24, 0, 32);
+                ctx.stroke();
+                ctx.fillStyle = '#f472b6';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 13, 16, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(-3, 15); ctx.lineTo(3, 15); ctx.lineTo(0, 19);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.beginPath();
+                ctx.ellipse(-5, -6, 3, 5, -0.4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
             function drawPlayer() {
                 if (!player) return;
                 const sy = player.y - cameraY;
+
+                if (player.flyTimer > 0) {
+                    // três balões puxando o garoto pra cima
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    [-16, 0, 16].forEach((dx) => {
+                        ctx.moveTo(player.x, sy - 44);
+                        ctx.lineTo(player.x + dx, sy - 78);
+                    });
+                    ctx.stroke();
+                    drawPartyBalloon(player.x - 16, sy - 96 + Math.sin(gameTime * 5) * 2, 0.9);
+                    drawPartyBalloon(player.x + 16, sy - 98 + Math.sin(gameTime * 5 + 1) * 2, 0.9);
+                    drawPartyBalloon(player.x, sy - 106, 1);
+                }
+
+                if (player.superTimer > 0 || player.flyTimer > 0) {
+                    // capa vermelha esvoaçando
+                    const wave = Math.sin(gameTime * 18) * 6;
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.moveTo(player.x - 10, sy - 44);
+                    ctx.quadraticCurveTo(player.x - 22 + wave, sy - 20, player.x - 14 - wave, sy + 4);
+                    ctx.lineTo(player.x + 14 + wave, sy + 4);
+                    ctx.quadraticCurveTo(player.x + 22 - wave, sy - 20, player.x + 10, sy - 44);
+                    ctx.fill();
+                }
 
                 ctx.save();
                 ctx.translate(player.x, sy);
@@ -1745,11 +2888,25 @@
                     ctx.stroke();
                 });
 
-                // Olhos
+                // Olhos (piscam de vez em quando)
                 ctx.fillStyle = '#0f172a';
+                if (player.blinkTimer < 0) {
+                    ctx.fillRect(0, -57.5, 4.5, 1.6);
+                    ctx.fillRect(7, -57.5, 4.5, 1.6);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(2, -57, 2.2, 0, Math.PI * 2);
+                    ctx.arc(9, -57, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(2.4, -58.6, 1.1, 1.1);
+                    ctx.fillRect(9.4, -58.6, 1.1, 1.1);
+                }
+                // Bochechas rosadas
+                ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
                 ctx.beginPath();
-                ctx.arc(2, -57, 2.2, 0, Math.PI * 2);
-                ctx.arc(9, -57, 2.2, 0, Math.PI * 2);
+                ctx.arc(-1, -51, 2.8, 0, Math.PI * 2);
+                ctx.arc(12, -51, 2.8, 0, Math.PI * 2);
                 ctx.fill();
 
                 // Expressão da boca
@@ -1769,6 +2926,22 @@
                 ctx.stroke();
 
                 ctx.restore();
+
+                if (player.shield) {
+                    // bolha protetora em volta do garoto
+                    const wob = Math.sin(gameTime * 4) * 2;
+                    ctx.fillStyle = 'rgba(165, 243, 252, 0.16)';
+                    ctx.strokeStyle = 'rgba(103, 232, 249, 0.85)';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.ellipse(player.x, sy - 34, 30 + wob, 42 - wob, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                    ctx.beginPath();
+                    ctx.ellipse(player.x - 13, sy - 58, 6, 3, -0.7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
             }
 
             function drawFanAndWind() {
@@ -1870,12 +3043,12 @@
                 }
                 ctx.globalAlpha = 1;
 
-                ctx.font = '700 18px Fredoka, sans-serif';
                 ctx.textAlign = 'center';
                 for (let i = 0; i < floatingTexts.length; i++) {
                     const ft = floatingTexts[i];
                     const sy = ft.y - cameraY;
-                    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                    ctx.font = ft.big ? '700 28px Fredoka, sans-serif' : '700 18px Fredoka, sans-serif';
+                    ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife * 1.6));
                     ctx.strokeStyle = 'rgba(15, 23, 42, 0.7)';
                     ctx.lineWidth = 4;
                     ctx.strokeText(ft.text, ft.x, sy);
@@ -1886,6 +3059,10 @@
             }
 
             function render() {
+                ctx.save();
+                if (shakeTimer > 0 && !REDUCED_MOTION) {
+                    ctx.translate((Math.random() - 0.5) * 10 * shakeTimer * 4, (Math.random() - 0.5) * 6 * shakeTimer * 4);
+                }
                 drawBackground();
                 drawGround();
 
@@ -1899,6 +3076,7 @@
                 drawPlayer();
                 drawFanAndWind();
                 drawEffects();
+                ctx.restore();
             }
 
             // =========================================================================
@@ -1910,6 +3088,7 @@
                 gameOverOverlay.classList.add('hidden');
                 resetGame();
                 gameState = 'playing';
+                Sound.startMusic();
             }
 
             startBtn.addEventListener('click', startGame);
@@ -1989,6 +3168,22 @@
             }
 
             requestAnimationFrame(loop);
+
+            // Gancho só para os testes automáticos (tests/regressao.mjs): ler o estado e saltar de altura.
+            window.__pulaJump = {
+                info: () => ({ gameState, zone: ZONES[zoneIndex].name, events: bgEvents.map((e) => e.type), score, particles: particles.length, music: Sound.musicPlaying, audio: Sound.ctx ? Sound.ctx.state : 'none' }),
+                teleport(m) {
+                    player.y = startY - m * 10;
+                    player.vy = JUMP_VELOCITY;
+                    player.flyTimer = 0;
+                    cameraY = player.y - H * 0.42;
+                    platforms.push(createPlatform(player.x, player.y + 160, 'normal', 0));
+                    highestPlatformY = player.y + 160;
+                    generateWorldUpTo(cameraY - H * 0.8);
+                },
+                spawnEvent: (type) => spawnEvent(type),
+                removeJumps() { platforms = []; highestPlatformY = -1e9; }
+            };
         });
     </script>
 </body>
