@@ -59,6 +59,55 @@ try {
     verifica(erros.length === 0, 'encolher a largura na partida sem erro de página');
     await page.close();
   }
+  // 5) Música: começa ao clicar em Jogar, o botão desliga e a escolha fica guardada.
+  {
+    const page = await browser.newPage({ viewport: { width: 380, height: 760 } });
+    await page.goto(game, { waitUntil: 'load' });
+    await page.click('#startBtn');
+    await page.waitForTimeout(400);
+    verifica((await page.evaluate(() => window.__pulaJump.info().music)) === true, 'música toca depois de Jogar');
+    await page.click('#musicToggle');
+    verifica((await page.evaluate(() => window.__pulaJump.info().music)) === false, 'botão de música desliga a música');
+    await page.reload({ waitUntil: 'load' });
+    await page.click('#startBtn');
+    await page.waitForTimeout(300);
+    verifica((await page.evaluate(() => window.__pulaJump.info().music)) === false, 'música desligada continua desligada ao reabrir');
+    verifica((await page.locator('#musicToggle').getAttribute('aria-pressed')) === 'false', 'botão de música mostra que está desligada');
+    await page.evaluate(() => localStorage.clear());
+    await page.close();
+  }
+  // 6) Subir por todas as fases do céu com todos os enfeites de fundo, sem erro.
+  {
+    const page = await browser.newPage({ viewport: { width: 380, height: 760 } });
+    const erros = [];
+    page.on('pageerror', (e) => erros.push(e.message));
+    await page.goto(game, { waitUntil: 'load' });
+    await page.click('#startBtn');
+    const tipos = ['towers', 'train', 'plane', 'birds', 'kite', 'balloon', 'shootingStar', 'aurora', 'comet', 'satellite', 'ufo', 'astronaut'];
+    const zonas = [];
+    for (const m of [200, 400, 650, 950, 1400]) {
+      await page.evaluate((m) => window.__pulaJump.teleport(m), m);
+      for (const t of tipos) await page.evaluate((t) => window.__pulaJump.spawnEvent(t), t);
+      await page.waitForTimeout(400);
+      zonas.push((await page.evaluate(() => window.__pulaJump.info())).zone);
+    }
+    verifica(zonas.join(',') === 'Tarde,Pôr do sol,Noite,Céu estrelado,Espaço', `fases do céu na ordem (${zonas.join(', ')})`);
+    verifica(erros.length === 0, `fases e enfeites sem erro de página ${erros.join(' | ')}`);
+    await page.close();
+  }
+  // 7) Fim de jogo mostra altura e até onde chegou.
+  {
+    const page = await browser.newPage({ viewport: { width: 380, height: 760 } });
+    await page.goto(game, { waitUntil: 'load' });
+    await page.click('#startBtn');
+    await page.evaluate(() => { window.__pulaJump.teleport(380); window.__pulaJump.removeJumps(); });
+    await page.waitForFunction(() => window.__pulaJump.info().gameState === 'gameover', null, { timeout: 10000 });
+    const altura = await page.locator('#finalHeight').textContent();
+    verifica(/^\d+ m$/.test(altura) && parseInt(altura, 10) >= 380, `fim de jogo mostra a altura (${altura})`);
+    verifica((await page.locator('#finalZone').textContent()).includes('Pôr do sol'), 'fim de jogo mostra a fase alcançada');
+    verifica((await page.evaluate(() => window.__pulaJump.info().music)) === false, 'música para no fim de jogo');
+    await page.close();
+  }
 } finally {
   await browser.close();
 }
