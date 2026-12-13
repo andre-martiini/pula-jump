@@ -385,6 +385,25 @@ try {
     verifica(ok && erros.length === 0, `${nome}: girar subindo mantém o caminho e a partida (${passos.map((r) => `${Math.round(r.s.altura)} m, W ${r.W}, ${r.trilhas} trilha(s), ${r.longe + r.semProximo + r.falsoColado} falhas`).join(' | ')})`);
     await page.close();
   }
+  // 16) Girar para deitado: o jump firme da trilha nova não nasce colado numa injeção que já estava lá.
+  {
+    const page = await browser.newPage({ viewport: { width: 820, height: 1180 } });
+    await page.goto(game, { waitUntil: 'load' });
+    await page.evaluate(() => {
+      const G = window.__pulaJump;
+      document.getElementById('startBtn').click();
+      G.generate(300);
+      const ps = G.world().platforms, topo = Math.min(...G.chains().map((c) => c.topY));
+      // a trilha nova nasce no meio da faixa da direita (W 989 -> x 741,75); o mundo de antes vai para o meio (+274,5)
+      const fake = { ...ps.find((p) => p.type === 'normal'), type: 'fake', x: 741.75 - 274.5 - 60, baseX: 741.75 - 274.5 - 60, moveAmp: 0, y: topo - 10, next: undefined };
+      ps.push(fake);
+    });
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.waitForFunction(() => window.__pulaJump.world().W > 600, null, { timeout: 3000 });
+    const colado = await page.evaluate(() => { const ps = window.__pulaJump.world().platforms; const f = ps.filter((p) => p.type === 'normal' || p.type === 'hammock'); return ps.filter((p) => p.type === 'fake' && f.some((q) => Math.abs(q.y - p.y) < 30 && Math.abs(q.baseX - p.x) < 92)).length; });
+    verifica(colado === 0, `girar para deitado: trilha nova sem injeção colada (${colado})`);
+    await page.close();
+  }
 } finally {
   await browser.close();
 }

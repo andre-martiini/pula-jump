@@ -1318,6 +1318,7 @@
                     const p = createPlatform(x, top, 'normal', Math.max(0, (startY - top) / 10));
                     p.moveAmp = 0;
                     p.x = p.baseX = x;
+                    dropCrowdedExtras([p]);
                     platforms.push(p);
                     chains.push({ last: p, topY: top, retiring: false });
                 }
