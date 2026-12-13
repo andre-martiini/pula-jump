@@ -11,6 +11,80 @@ const browser = await chromium.launch({ executablePath, headless: true });
 const falhas = [];
 const verifica = (ok, msg) => { if (!ok) falhas.push(msg); console.log((ok ? 'ok   ' : 'FALHA ') + msg); };
 
+// Roda dentro da página. caminho(): confere cada passo do caminho garantido (jump firme -> p.next).
+// simula(fps, metros): jogador que gasta toda nuvem que vê, erra o pulo seguinte de propósito e segue o caminho.
+const ajudantes = () => {
+  window.__caminho = () => {
+    const G = window.__pulaJump;
+    const { GRAVITY: g, JUMP_VELOCITY, MAX_VX, MOVE_ACCEL } = G.physics;
+    const v = -JUMP_VELOCITY;
+    const pulo = (v * v) / (2 * g);
+    const ps = G.world().platforms;
+    const firmes = ps.filter((p) => p.type === 'normal' || p.type === 'hammock');
+    const topos = new Set(G.chains().map((c) => c.last));
+    const out = { piorVao: 0, longe: 0, semProximo: 0, passos: 0, nuvens: 0, nuvemSozinha: 0, falsoColado: 0, pulo };
+    for (const a of firmes) {
+      const b = a.next;
+      if (!b) { if (!topos.has(a)) out.semProximo++; continue; }
+      out.passos++;
+      const vao = a.y - b.y;
+      out.piorVao = Math.max(out.piorVao, vao);
+      // Distância que dá para andar no ar, saindo parado, até descer na altura do próximo jump.
+      const t = (v + Math.sqrt(Math.max(0, v * v - 2 * g * vao))) / g;
+      const alcance = MAX_VX * t - (MAX_VX * MAX_VX) / (2 * MOVE_ACCEL) + b.width / 2;
+      if (vao < 0 || Math.abs(a.baseX - b.baseX) + a.moveAmp + b.moveAmp > alcance) out.longe++;
+    }
+    for (const p of ps) {
+      if (p.type === 'cloud') {
+        out.nuvens++;
+        if (!firmes.some((f) => Math.abs(f.y - p.y) <= 20)) out.nuvemSozinha++;
+      }
+      if (p.type === 'fake' && firmes.some((f) => Math.abs(f.y - p.y) < 30 && Math.abs(f.baseX - p.x) < 92)) out.falsoColado++;
+    }
+    return out;
+  };
+  window.__simula = (fps, metros, continua) => {
+    const G = window.__pulaJump;
+    const { GRAVITY: g, JUMP_VELOCITY, MAX_VX, MOVE_ACCEL } = G.physics;
+    const alcance = (vao) => { const v = -JUMP_VELOCITY, t = (v + Math.sqrt(Math.max(0, v * v - 2 * g * vao))) / g; return 0.8 * (MAX_VX * t - (MAX_VX * MAX_VX) / (2 * MOVE_ACCEL)); };
+    const s = (continua && window.__simEstado) || { y0: G.world().player.y, ultimo: null, perdePulo: false, altura: 0, nuvens: 0 };
+    window.__simEstado = s;
+    let desde = 0, t = 0;
+    while (s.altura < metros && G.info().gameState === 'playing' && t - desde < 25) {
+      const w = G.world();
+      const pl = w.player;
+      w.collectibles.length = 0; // só a geometria dos jumps importa aqui
+      w.fan.cooldown = 99;
+      const firmes = w.platforms.filter((p) => p.type === 'normal' || p.type === 'hammock');
+      const base = s.ultimo && w.platforms.includes(s.ultimo) ? s.ultimo : null;
+      const acima = base && base.next;
+      // nuvem que dá para alcançar dali (no mundo largo pode haver nuvem de outra trilha fora do alcance)
+      const nuvem = base && w.platforms.find((p) => p.type === 'cloud' && !p.gone && p.y < base.y - 1 && base.y - p.y < 150 && Math.abs(p.x - base.x) + base.moveAmp < alcance(base.y - p.y));
+      let alvo = s.perdePulo ? base : (nuvem || acima);
+      if (!alvo || (pl.vy > 0 && pl.y > alvo.y + 10)) {
+        // caindo (pulo errado ou depois do super pulo da rede): o jump mais alto abaixo que ainda dá para alcançar de lado
+        const abaixo = firmes.filter((p) => p.y >= pl.y).sort((a, b) => a.y - b.y);
+        alvo = abaixo.find((p) => Math.abs(p.x - pl.x) < (p.y - pl.y) * 0.8 + 40) || abaixo[0] || alvo;
+      }
+      const dx = alvo ? alvo.x - pl.x - pl.vx * 0.06 : 0;
+      w.input.left = dx < -8;
+      w.input.right = dx > 8;
+      const caindo = pl.vy > 0;
+      G.step(1 / fps);
+      t += 1 / fps;
+      if (caindo && pl.vy < 0) {
+        const p = w.platforms.find((q) => q.y === pl.y);
+        if (p && p.type === 'cloud') { s.perdePulo = true; s.nuvens++; }
+        else { s.perdePulo = false; if (p) s.ultimo = p; }
+      }
+      const h = (s.y0 - pl.y) / 10;
+      if (h > s.altura + 3) { s.altura = h; desde = t; }
+    }
+    s.estado = G.info().gameState;
+    return { altura: s.altura, nuvens: s.nuvens, estado: s.estado };
+  };
+};
+
 try {
   // 1) Girar o celular no meio da partida não pode encerrar o jogo.
   {
@@ -108,95 +182,60 @@ try {
     verifica((await page.evaluate(() => window.__pulaJump.info().music)) === false, 'música para no fim de jogo');
     await page.close();
   }
-  // 8) Sempre existe caminho: entre jumps que não somem, o vão cabe no pulo normal, com folga.
-  // Sorteio com semente fixa, 3 larguras de tela, 20 mundos de 3000 m em cada.
+  // 8) Sempre existe caminho: de cada jump firme sai um próximo (p.next) que cabe no pulo normal, com folga.
+  // Sorteio com semente fixa, 20 mundos de 3000 m em cada tela; as duas últimas são tablet deitado (mundo largo).
   const semente = () => { let a = 12345; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-  for (const width of [280, 380, 480]) {
-    const page = await browser.newPage({ viewport: { width, height: 760 } });
+  for (const [width, height] of [[280, 760], [380, 760], [480, 760], [1180, 820], [1024, 768]]) {
+    const page = await browser.newPage({ viewport: { width, height } });
     await page.addInitScript(semente);
+    await page.addInitScript(ajudantes);
     await page.goto(game, { waitUntil: 'load' });
     const r = await page.evaluate(() => {
       const G = window.__pulaJump;
-      const { GRAVITY: g, JUMP_VELOCITY, MAX_VX, MOVE_ACCEL } = G.physics;
-      const v = -JUMP_VELOCITY;
-      const pulo = (v * v) / (2 * g);
-      const out = { piorVao: 0, longe: 0, nuvens: 0, nuvemSozinha: 0, falsoColado: 0, pulo };
+      const out = { piorVao: 0, longe: 0, semProximo: 0, passos: 0, nuvens: 0, nuvemSozinha: 0, falsoColado: 0, trilhas: 0, faixas: [0, 0, 0] };
       for (let n = 0; n < 20; n++) {
         document.getElementById('startBtn').click();
         G.generate(3000);
-        const ps = G.world().platforms;
-        const firmes = ps.filter((p) => p.type === 'normal' || p.type === 'hammock').sort((a, b) => b.y - a.y);
-        for (let i = 1; i < firmes.length; i++) {
-          const a = firmes[i - 1], b = firmes[i];
-          const vao = a.y - b.y;
-          out.piorVao = Math.max(out.piorVao, vao);
-          // Distância que dá para andar no ar, saindo parado, até descer na altura do próximo jump.
-          const t = (v + Math.sqrt(Math.max(0, v * v - 2 * g * vao))) / g;
-          const alcance = MAX_VX * t - (MAX_VX * MAX_VX) / (2 * MOVE_ACCEL) + b.width / 2;
-          if (Math.abs(a.baseX - b.baseX) + a.moveAmp + b.moveAmp > alcance) out.longe++;
-        }
-        for (const p of ps) {
-          if (p.type === 'cloud') {
-            out.nuvens++;
-            if (!firmes.some((f) => Math.abs(f.y - p.y) <= 20)) out.nuvemSozinha++;
-          }
-          if (p.type === 'fake' && firmes.some((f) => Math.abs(f.y - p.y) < 30 && Math.abs(f.baseX - p.x) < 92)) out.falsoColado++;
-        }
+        const c = window.__caminho();
+        out.pulo = c.pulo;
+        out.piorVao = Math.max(out.piorVao, c.piorVao);
+        for (const k of ['longe', 'semProximo', 'passos', 'nuvens', 'nuvemSozinha', 'falsoColado']) out[k] += c[k];
+        out.trilhas = Math.max(out.trilhas, G.chains().length);
+        const W = G.world().W;
+        for (const p of G.world().platforms) out.faixas[Math.min(2, Math.floor(p.x / (W / 3)))]++;
       }
       return out;
     });
-    verifica(r.piorVao <= r.pulo * 0.78, `largura ${width}: pior vão ${r.piorVao.toFixed(0)} px cabe com folga no pulo de ${r.pulo.toFixed(0)} px`);
-    verifica(r.longe === 0, `largura ${width}: nenhum jump longe demais para o lado (${r.longe})`);
-    verifica(r.nuvens > 0 && r.nuvemSozinha === 0, `largura ${width}: toda nuvem tem um jump firme ao lado (${r.nuvemSozinha} sozinhas de ${r.nuvens})`);
-    verifica(r.falsoColado === 0, `largura ${width}: jump falso nunca colado no verdadeiro (${r.falsoColado})`);
+    const nome = `${width}x${height}`;
+    verifica(r.piorVao <= r.pulo * 0.78, `${nome}: pior vão ${r.piorVao.toFixed(0)} px cabe com folga no pulo de ${r.pulo.toFixed(0)} px`);
+    verifica(r.longe === 0 && r.semProximo === 0 && r.passos > 0, `${nome}: todo jump firme tem o próximo ao alcance (${r.passos} passos, ${r.longe} longe, ${r.semProximo} sem próximo)`);
+    verifica(r.nuvens > 0 && r.nuvemSozinha === 0, `${nome}: toda nuvem tem um jump firme ao lado (${r.nuvemSozinha} sozinhas de ${r.nuvens})`);
+    verifica(r.falsoColado === 0, `${nome}: jump falso nunca colado no verdadeiro (${r.falsoColado})`);
+    if (width > height) {
+      const [e, m, d] = r.faixas, total = e + m + d;
+      verifica(r.trilhas >= 2 && e > total * 0.2 && d > total * 0.2, `${nome}: jumps espalhados pela largura toda (${r.trilhas} trilhas; esquerda ${e}, meio ${m}, direita ${d})`);
+    }
     await page.close();
   }
   // 9) Jogador simulado: gasta toda nuvem que vê, erra o pulo seguinte de propósito e mesmo assim chega a 1500 m.
-  for (const [width, fps] of [[280, 60], [380, 60], [480, 60], [380, 25], [380, 120]]) {
-    const page = await browser.newPage({ viewport: { width, height: 760 } });
+  for (const [width, height, fps] of [[280, 760, 60], [380, 760, 60], [480, 760, 60], [380, 760, 25], [380, 760, 120], [1180, 820, 60], [1024, 768, 30]]) {
+    const page = await browser.newPage({ viewport: { width, height } });
     await page.addInitScript(semente);
+    await page.addInitScript(ajudantes);
     await page.goto(game, { waitUntil: 'load' });
     const r = await page.evaluate((fps) => {
-      const G = window.__pulaJump;
       const out = { presos: 0, quedas: 0, nuvens: 0, pior: 1e9 };
       for (let n = 0; n < 10; n++) {
         document.getElementById('startBtn').click();
-        const y0 = G.world().player.y;
-        let ultimo = null, perdePulo = false, altura = 0, desde = 0, t = 0;
-        while (altura < 1500 && G.info().gameState === 'playing' && t - desde < 25) {
-          const w = G.world();
-          const pl = w.player;
-          w.collectibles.length = 0; // só a geometria dos jumps importa aqui
-          w.fan.cooldown = 99;
-          const firmes = w.platforms.filter((p) => p.type === 'normal' || p.type === 'hammock');
-          const base = ultimo && w.platforms.includes(ultimo) ? ultimo : null;
-          const acima = base && firmes.filter((p) => p.y < base.y - 1).sort((a, b) => b.y - a.y)[0];
-          const nuvem = base && w.platforms.find((p) => p.type === 'cloud' && !p.gone && p.y < base.y - 1 && base.y - p.y < 150);
-          let alvo = perdePulo ? base : (nuvem || acima);
-          if (!alvo || (pl.vy > 0 && pl.y > alvo.y + 10)) {
-            alvo = firmes.filter((p) => p.y >= pl.y).sort((a, b) => a.y - b.y)[0] || alvo;
-          }
-          const dx = alvo ? alvo.x - pl.x - pl.vx * 0.06 : 0;
-          w.input.left = dx < -8;
-          w.input.right = dx > 8;
-          const caindo = pl.vy > 0;
-          G.step(1 / fps);
-          t += 1 / fps;
-          if (caindo && pl.vy < 0) {
-            const p = w.platforms.find((q) => q.y === pl.y);
-            if (p && p.type === 'cloud') { perdePulo = true; out.nuvens++; }
-            else { perdePulo = false; if (p) ultimo = p; }
-          }
-          const h = (y0 - pl.y) / 10;
-          if (h > altura + 3) { altura = h; desde = t; }
-        }
-        if (G.info().gameState !== 'playing') out.quedas++;
-        else if (altura < 1500) out.presos++;
-        out.pior = Math.min(out.pior, Math.round(altura));
+        const s = window.__simula(fps, 1500);
+        out.nuvens += s.nuvens;
+        if (s.estado !== 'playing') out.quedas++;
+        else if (s.altura < 1500) out.presos++;
+        out.pior = Math.min(out.pior, Math.round(s.altura));
       }
       return out;
     }, fps);
-    verifica(r.presos === 0 && r.quedas === 0 && r.nuvens > 0, `largura ${width}, ${fps} fps: 10 partidas simuladas até 1500 m (${r.presos} presas, ${r.quedas} quedas, ${r.nuvens} nuvens gastas, pior ${r.pior} m)`);
+    verifica(r.presos === 0 && r.quedas === 0 && r.nuvens > 0, `${width}x${height}, ${fps} fps: 10 partidas simuladas até 1500 m (${r.presos} presas, ${r.quedas} quedas, ${r.nuvens} nuvens gastas, pior ${r.pior} m)`);
     await page.close();
   }
   // 10) No começo, errar o primeiro jump não encerra a partida: o chão segura.
@@ -250,7 +289,8 @@ try {
     verifica(/^Alex Jump.*\| Alex Jump/.test(textos) && !/pula jump/i.test(textos), `nome do jogo é Alex Jump (${textos})`);
     await page.close();
   }
-  // 13) Tablet, retrato e paisagem: nada sai da tela, sem rolagem, botões grandes e mundo com a largura de sempre.
+  // 13) Tablet, retrato e paisagem: nada sai da tela, sem rolagem, botões grandes. Em pé o mundo tem a largura
+  // de sempre; deitado o jogo ocupa a tela toda (sem faixas dos lados) e o mundo fica mais largo, com a mesma altura de tela.
   for (const [w, h] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     const erros = [];
@@ -273,7 +313,11 @@ try {
     });
     verifica(!lay.rolagem, `${w}x${h}: sem barra de rolagem`);
     verifica(lay.shell.x >= 0 && lay.shell.y >= 0 && lay.shell.x + lay.shell.w <= w + 0.5 && lay.shell.y + lay.shell.h <= h + 0.5, `${w}x${h}: jogo cabe na tela`);
-    verifica(lay.W >= 280 && lay.W <= 480 && lay.H >= 400, `${w}x${h}: mundo com largura de celular (${lay.W}x${lay.H})`);
+    if (w < h) verifica(lay.W >= 280 && lay.W <= 480 && lay.H >= 400, `${w}x${h}: mundo com largura de celular (${lay.W}x${lay.H})`);
+    else {
+      verifica(lay.shell.x <= 0.5 && lay.shell.w >= w - 1 && lay.canvas.w >= w - 1, `${w}x${h}: jogo na tela toda, sem faixas dos lados (jogo ${Math.round(lay.canvas.w)} de ${w})`);
+      verifica(lay.W >= 800 && lay.H >= 600 && lay.H <= 820 && Math.abs(lay.W / lay.H - lay.canvas.w / lay.canvas.h) < 0.02, `${w}x${h}: mundo mais largo sem distorcer (${lay.W}x${lay.H})`);
+    }
     verifica(lay.cw >= lay.canvas.w - 2, `${w}x${h}: imagem nítida (canvas ${lay.cw}x${lay.ch})`);
     verifica(dentro({ x: lay.esq.x, y: lay.esq.y, width: lay.esq.w, height: lay.esq.h }) && dentro({ x: lay.dir.x, y: lay.dir.y, width: lay.dir.w, height: lay.dir.h }), `${w}x${h}: botões dentro da tela`);
     verifica(lay.esq.w >= 88 && lay.esq.h >= 80 && lay.dir.w >= 88 && lay.dir.h >= 80, `${w}x${h}: botões grandes (${Math.round(lay.esq.w)}x${Math.round(lay.esq.h)})`);
@@ -306,6 +350,58 @@ try {
     await page.setViewportSize({ width: a[0], height: a[1] });
     await page.waitForTimeout(800);
     verifica((await page.evaluate(() => window.__pulaJump.info().gameState)) === 'playing' && erros.length === 0, `girar de ida e volta ${a.join('x')} sem erro`);
+    await page.close();
+  }
+  // 15) Girar o tablet subindo: deitado -> em pé -> deitado (e o contrário). O caminho continua inteiro
+  // (as trilhas a mais se juntam ao voltar para em pé) e o jogador simulado segue subindo sem cair.
+  for (const ordem of [[[1180, 820], [820, 1180], [1180, 820]], [[768, 1024], [1024, 768], [768, 1024]]]) {
+    const page = await browser.newPage({ viewport: { width: ordem[0][0], height: ordem[0][1] } });
+    const erros = [];
+    page.on('pageerror', (e) => erros.push(e.message));
+    await page.addInitScript(semente);
+    await page.addInitScript(ajudantes);
+    await page.goto(game, { waitUntil: 'load' });
+    await page.evaluate(() => document.getElementById('startBtn').click());
+    const passos = [];
+    let coladoAoGirar = 0; // injeção colada num jump firme logo depois de girar (o mundo foi apertado)
+    for (let i = 0; i < ordem.length; i++) {
+      if (i > 0) {
+        await page.setViewportSize({ width: ordem[i][0], height: ordem[i][1] });
+        await page.waitForFunction((w) => window.__pulaJump.world().W !== w, passos[i - 1].W, { timeout: 3000 }).catch(() => {});
+        coladoAoGirar += await page.evaluate(() => window.__caminho().falsoColado);
+      }
+      const meta = 400 * (i + 1);
+      const r = await page.evaluate(([continua, meta]) => {
+        const s = window.__simula(60, meta, continua);
+        const G = window.__pulaJump;
+        const c = window.__caminho();
+        return { s, W: G.world().W, trilhas: G.chains().length, longe: c.longe, semProximo: c.semProximo, falsoColado: c.falsoColado };
+      }, [i > 0, meta]);
+      passos.push(r);
+    }
+    const nome = ordem.map((t) => t.join('x')).join(' → ');
+    const ok = passos.every((r, i) => r.s.estado === 'playing' && r.s.altura >= 400 * (i + 1) && r.longe === 0 && r.semProximo === 0 && r.falsoColado === 0);
+    verifica(coladoAoGirar === 0, `${nome}: ao girar nenhuma injeção fica colada num jump firme (${coladoAoGirar})`);
+    verifica(ok && erros.length === 0, `${nome}: girar subindo mantém o caminho e a partida (${passos.map((r) => `${Math.round(r.s.altura)} m, W ${r.W}, ${r.trilhas} trilha(s), ${r.longe + r.semProximo + r.falsoColado} falhas`).join(' | ')})`);
+    await page.close();
+  }
+  // 16) Girar para deitado: o jump firme da trilha nova não nasce colado numa injeção que já estava lá.
+  {
+    const page = await browser.newPage({ viewport: { width: 820, height: 1180 } });
+    await page.goto(game, { waitUntil: 'load' });
+    await page.evaluate(() => {
+      const G = window.__pulaJump;
+      document.getElementById('startBtn').click();
+      G.generate(300);
+      const ps = G.world().platforms, topo = Math.min(...G.chains().map((c) => c.topY));
+      // a trilha nova nasce no meio da faixa da direita (W 989 -> x 741,75); o mundo de antes vai para o meio (+274,5)
+      const fake = { ...ps.find((p) => p.type === 'normal'), type: 'fake', x: 741.75 - 274.5 - 60, baseX: 741.75 - 274.5 - 60, moveAmp: 0, y: topo - 10, next: undefined };
+      ps.push(fake);
+    });
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.waitForFunction(() => window.__pulaJump.world().W > 600, null, { timeout: 3000 });
+    const colado = await page.evaluate(() => { const ps = window.__pulaJump.world().platforms; const f = ps.filter((p) => p.type === 'normal' || p.type === 'hammock'); return ps.filter((p) => p.type === 'fake' && f.some((q) => Math.abs(q.y - p.y) < 30 && Math.abs(q.baseX - p.x) < 92)).length; });
+    verifica(colado === 0, `girar para deitado: trilha nova sem injeção colada (${colado})`);
     await page.close();
   }
 } finally {
