@@ -410,7 +410,7 @@
             .hud { top: max(calc(12px * var(--u)), env(safe-area-inset-top, 0px)); }
         }
 
-        /* Tablet deitado: os dois botões vão para os cantos da tela, onde os polegares ficam. */
+        /* Tablet deitado: tela cheia e os dois botões nos cantos da tela, onde os polegares ficam. */
         @media (min-width: 760px) and (min-height: 560px) and (orientation: landscape) {
             .controls-bar {
                 position: fixed;
@@ -431,7 +431,8 @@
                 font-size: 3.4rem;
                 pointer-events: auto;
             }
-            .game-shell { height: 100dvh; }
+            /* Deitado, o jogo ocupa a tela toda: o mundo fica mais largo (ver resizeCanvas). */
+            .game-shell { height: 100dvh; max-width: none; }
         }
     </style>
 </head>
@@ -554,28 +555,36 @@
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
                 const oldW = W;
                 const oldH = H;
-                // Em tablet o mundo continua com ~440 de largura (mesma dificuldade do celular) e só a imagem é ampliada.
-                const zoom = rect.width > 480 ? rect.width / 440 : 1;
+                // Em tablet a imagem é ampliada pela largura da coluna em pé (até 640 px ou 0,64 da altura), que mostra
+                // ~440 de mundo. Em pé o mundo fica com essa largura; deitado a tela toda é jogo e o mundo fica mais largo,
+                // com uma trilha de jumps a mais para cada ~440 (ver laneCount): mesmo pulo, mesma altura de tela.
+                const zoom = rect.width > 480 ? Math.min(rect.width, 640, window.innerHeight * 0.64) / 440 : 1;
                 W = Math.max(280, Math.floor(rect.width / zoom));
                 H = Math.max(400, Math.floor(rect.height / zoom));
                 // Partida em andamento: reajusta o mundo à nova tela. A borda inferior fica no mesmo
                 // lugar (senão girar o celular encerra o jogo à toa) e as plataformas/itens acompanham a largura.
+                // Ao encolher, tudo é apertado na proporção (os vãos só diminuem); ao alargar, o mundo
+                // de antes fica no meio do novo, sem esticar os vãos, e as faixas novas ganham trilha própria.
                 if (player && gameState === 'playing') {
-                    const r = W / oldW;
-                    if (r !== 1) {
+                    const r = Math.min(1, W / oldW);
+                    const shift = Math.max(0, (W - oldW) / 2);
+                    if (W !== oldW) {
                         for (const p of platforms) {
-                            p.x *= r;
-                            p.baseX *= r;
+                            p.x = p.x * r + shift;
+                            p.baseX = p.baseX * r + shift;
                             p.moveAmp = Math.min(p.moveAmp, Math.max(0, W * 0.5 - p.width * 0.5 - 12));
                         }
                         for (const c of collectibles) {
-                            c.x *= r;
-                            if (c.baseX !== undefined) c.baseX *= r;
+                            c.x = c.x * r + shift;
+                            if (c.baseX !== undefined) c.baseX = c.baseX * r + shift;
                         }
-                        player.x *= r;
+                        player.x = player.x * r + shift;
                     }
                     cameraY += oldH - H;
+                    syncLanes();
                 }
+                for (const c of clouds) c.x *= W / oldW;
+                addClouds();
 
                 canvas.width = Math.round(rect.width * dpr);
                 canvas.height = Math.round(rect.height * dpr);
@@ -1006,8 +1015,10 @@
             let stars = [];
             let fan = null;
             let windStreaks = [];
-            let highestPlatformY = 0;
-            let lastSolid = null; // último jump que não some: é dele que se mede o próximo vão
+            // Trilhas de jumps firmes: uma por faixa de ~440 px do mundo (no celular, uma só; no tablet deitado, mais).
+            // Cada trilha guarda o último jump firme (é dele que se mede o próximo vão) e a altura do topo.
+            let chains = [];
+            let lastSolid = null; // último jump firme da trilha sendo gerada agora
 
             // Fases do céu por altura (metros). As cores se misturam aos poucos entre uma fase e a próxima.
             const ZONES = [
@@ -1044,9 +1055,9 @@
             // =========================================================================
             // 4. INICIALIZAÇÃO DE CENÁRIO E ENTIDADES
             // =========================================================================
-            function createBackgroundElements() {
-                clouds = [];
-                for (let i = 0; i < 8; i++) {
+            // Nuvens de fundo: 8 a cada 440 px de largura, para o céu largo do tablet deitado não ficar vazio.
+            function addClouds() {
+                while (clouds.length < Math.round(8 * W / 440)) {
                     clouds.push({
                         x: Math.random() * W,
                         y: Math.random() * H,
@@ -1054,6 +1065,11 @@
                         speed: 8 + Math.random() * 14
                     });
                 }
+            }
+
+            function createBackgroundElements() {
+                clouds = [];
+                addClouds();
 
                 stars = [];
                 for (let i = 0; i < 110; i++) {
@@ -1175,8 +1191,8 @@
                 // Primeiro jump seguro logo acima do chão
                 const firstY = groundY - 78;
                 platforms.push(createPlatform(W * 0.5, firstY, 'normal', 0));
-                highestPlatformY = firstY;
-                lastSolid = platforms[0];
+                chains = [{ last: platforms[0], topY: firstY, retiring: false }];
+                syncLanes();
 
                 generateWorldUpTo(cameraY - H * 1.2);
             }
@@ -1283,20 +1299,78 @@
                 return 0.7 * (MAX_VX * airTime - (MAX_VX * MAX_VX) / (2 * MOVE_ACCEL));
             }
 
+            const LANE_W = 440; // largura de mundo de um celular: cada faixa dessa ganha sua trilha
+            const laneCount = () => Math.max(1, Math.round(W / LANE_W));
+
+            // Acerta o número de trilhas à largura do mundo. Trilha nova nasce no topo, no meio da sua faixa.
+            // Trilha que sobra (tablet deitado → em pé) não some de uma vez: segue para perto de outra
+            // e só sai quando o topo dela alcança o topo da outra num pulo (ver joinChains).
+            function syncLanes() {
+                if (!chains.length) return;
+                const L = laneCount();
+                let active = chains.filter((c) => !c.retiring);
+                for (let i = active.length - 1; i >= L; i--) active[i].retiring = true;
+                const top = Math.min(...chains.map((c) => c.topY));
+                for (let i = active.length; i < L; i++) {
+                    const x = (i + 0.5) * W / L;
+                    const p = createPlatform(x, top, 'normal', Math.max(0, (startY - top) / 10));
+                    p.moveAmp = 0;
+                    p.x = p.baseX = x;
+                    platforms.push(p);
+                    chains.push({ last: p, topY: top, retiring: false });
+                }
+            }
+
+            // Duas trilhas viram uma quando o topo mais baixo alcança o mais alto num pulo comum.
+            function joinChains() {
+                for (const r of chains.filter((c) => c.retiring)) {
+                    for (const a of chains) {
+                        if (a.retiring) continue;
+                        const [lo, up] = r.topY >= a.topY ? [r, a] : [a, r];
+                        const dy = lo.topY - up.topY;
+                        const dx = Math.abs(lo.last.baseX - up.last.baseX) + lo.last.moveAmp + up.last.moveAmp;
+                        if (dy > MAX_GAP || dx > sideReach(dy)) continue;
+                        lo.last.next = up.last;
+                        a.last = up.last;
+                        a.topY = up.topY;
+                        chains.splice(chains.indexOf(r), 1);
+                        break;
+                    }
+                }
+            }
+
             function generateWorldUpTo(targetY) {
                 const margin = 56;
-                while (highestPlatformY > targetY) {
-                    const heightMeters = Math.max(0, (startY - highestPlatformY) / 10);
+                while (chains.length) {
+                    // Sempre a trilha mais atrasada primeiro: os topos andam juntos.
+                    const chain = chains.reduce((a, b) => (b.topY > a.topY ? b : a));
+                    if (chain.topY <= targetY) break;
+                    lastSolid = chain.last;
+                    const heightMeters = Math.max(0, (startY - chain.topY) / 10);
                     // Espaçamento vertical aumenta gradualmente, mas sempre alcançável
                     const minGap = 72 + Math.min(24, heightMeters * 0.08);
                     const maxGap = Math.min(MAX_GAP, 108 + heightMeters * 0.08);
                     const gap = minGap + Math.random() * (maxGap - minGap);
 
-                    const nextY = highestPlatformY - gap;
+                    const nextY = chain.topY - gap;
                     const reach = sideReach(gap);
-                    const minX = Math.max(margin, lastSolid.baseX - reach);
-                    const maxX = Math.min(W - margin, lastSolid.baseX + reach);
-                    const nextX = minX + Math.random() * (maxX - minX);
+                    // Faixa da trilha: a sua parte da largura ou, se está saindo, perto da trilha ativa mais próxima.
+                    const active = chains.filter((c) => !c.retiring);
+                    let lo, hi;
+                    if (chain.retiring) {
+                        const near = active.reduce((a, b) => (Math.abs(b.last.baseX - lastSolid.baseX) < Math.abs(a.last.baseX - lastSolid.baseX) ? b : a));
+                        lo = hi = near.last.baseX;
+                    } else {
+                        const L = active.length, i = active.indexOf(chain);
+                        lo = i * W / L + margin;
+                        hi = (i + 1) * W / L - margin;
+                    }
+                    let minX = Math.max(lo, lastSolid.baseX - reach);
+                    let maxX = Math.min(hi, lastSolid.baseX + reach);
+                    if (minX > maxX) { // fora da faixa: vai até onde o pulo deixa, na direção dela
+                        minX = maxX = Math.max(lastSolid.baseX - reach, Math.min(lastSolid.baseX + reach, (lo + hi) / 2));
+                    }
+                    const nextX = Math.max(margin, Math.min(W - margin, minX + Math.random() * (maxX - minX)));
 
                     // Rede de balanço aparece ocasionalmente a partir de 60m (11% de chance)
                     const isHammock = heightMeters >= 60 && Math.random() < 0.11;
@@ -1304,8 +1378,15 @@
                     const safePlat = createPlatform(safeX0, nextY, isHammock ? 'hammock' : 'normal', heightMeters);
                     const safeX = safePlat.x;
 
+                    // Extra de outra trilha colado no jump firme novo sai (ainda está acima da tela).
+                    for (let i = platforms.length - 1; i >= 0; i--) {
+                        const p = platforms[i];
+                        if ((p.type === 'fake' || p.type === 'cloud') && Math.abs(p.y - nextY) < 30 && Math.abs(p.x - safeX) < 92 + safePlat.moveAmp) platforms.splice(i, 1);
+                    }
                     platforms.push(safePlat);
-                    lastSolid = safePlat;
+                    lastSolid.next = safePlat; // o caminho garantido: de um jump firme para o próximo
+                    chain.last = safePlat;
+                    chain.topY = nextY;
 
                     // Extra ao lado do jump firme, a partir de 90 m: jump falso com injeção ou, a partir
                     // de 200 m, nuvem fofa que aguenta um pulo só.
@@ -1316,11 +1397,11 @@
                         const isFake = extraRoll < fakeChance;
                         const sideOffset = (safeX < W * 0.5 ? 1 : -1) * (100 + Math.random() * 80);
                         const extraX = Math.max(48, Math.min(W - 48, safeX + sideOffset));
-                        // Longe o bastante para quem mira no jump firme não encostar na injeção
-                        if (Math.abs(extraX - safeX) >= (isFake ? 92 : 84)) {
-                            const extraY = nextY + (Math.random() * 34 - 17);
-                            platforms.push(createPlatform(extraX, extraY, isFake ? 'fake' : 'cloud', heightMeters));
-                        }
+                        const extraY = nextY + (Math.random() * 34 - 17);
+                        // Longe o bastante para quem mira num jump firme (desta ou de outra trilha) não encostar na injeção
+                        const minDist = isFake ? 92 : 84;
+                        const colado = platforms.some((p) => (p.type === 'normal' || p.type === 'hammock') && Math.abs(p.y - extraY) < 30 && Math.abs(p.baseX - extraX) < minDist + p.moveAmp);
+                        if (!colado) platforms.push(createPlatform(extraX, extraY, isFake ? 'fake' : 'cloud', heightMeters));
                     }
 
                     // Coletáveis voadores ou mosquito (a partir de 40m)
@@ -1330,7 +1411,7 @@
                         collectibles.push(createCollectible(itemX, itemY, heightMeters >= 40, heightMeters));
                     }
 
-                    highestPlatformY = nextY;
+                    if (chain.retiring) joinChains();
                 }
             }
 
@@ -3264,9 +3345,10 @@
                     player.vy = JUMP_VELOCITY;
                     player.flyTimer = 0;
                     cameraY = player.y - H * 0.42;
-                    lastSolid = createPlatform(player.x, player.y + 160, 'normal', 0);
-                    platforms.push(lastSolid);
-                    highestPlatformY = player.y + 160;
+                    const base = createPlatform(player.x, player.y + 160, 'normal', 0);
+                    platforms.push(base);
+                    chains = [{ last: base, topY: base.y, retiring: false }];
+                    syncLanes();
                     generateWorldUpTo(cameraY - H * 0.8);
                 },
                 spawnEvent: (type) => spawnEvent(type),
@@ -3275,7 +3357,8 @@
                 world: () => ({ player, platforms, collectibles, fan, input, W, H, cameraY, groundY }),
                 generate: (m) => generateWorldUpTo(startY - m * 10),
                 step: (dt) => update(dt),
-                removeJumps() { platforms = []; highestPlatformY = -1e9; }
+                removeJumps() { platforms = []; chains = []; },
+                chains: () => chains
             };
         });
     </script>
