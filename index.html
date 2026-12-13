@@ -579,6 +579,8 @@
                             if (c.baseX !== undefined) c.baseX = c.baseX * r + shift;
                         }
                         player.x = player.x * r + shift;
+                        // Apertar o mundo aproxima os extras dos jumps firmes: os que ficaram colados saem.
+                        if (r < 1) dropCrowdedExtras(platforms.filter((p) => p.type === 'normal' || p.type === 'hammock'));
                     }
                     cameraY += oldH - H;
                     syncLanes();
@@ -1339,6 +1341,14 @@
                 }
             }
 
+            // Tira injeção e nuvem que ficaram coladas num destes jumps firmes (onde quem mira no firme encostaria).
+            function dropCrowdedExtras(firm) {
+                for (let i = platforms.length - 1; i >= 0; i--) {
+                    const p = platforms[i];
+                    if ((p.type === 'fake' || p.type === 'cloud') && firm.some((f) => Math.abs(p.y - f.y) < 30 && Math.abs(p.baseX - f.baseX) < 92 + f.moveAmp + p.moveAmp)) platforms.splice(i, 1);
+                }
+            }
+
             function generateWorldUpTo(targetY) {
                 const margin = 56;
                 while (chains.length) {
@@ -1379,10 +1389,7 @@
                     const safeX = safePlat.x;
 
                     // Extra de outra trilha colado no jump firme novo sai (ainda está acima da tela).
-                    for (let i = platforms.length - 1; i >= 0; i--) {
-                        const p = platforms[i];
-                        if ((p.type === 'fake' || p.type === 'cloud') && Math.abs(p.y - nextY) < 30 && Math.abs(p.x - safeX) < 92 + safePlat.moveAmp) platforms.splice(i, 1);
-                    }
+                    dropCrowdedExtras([safePlat]);
                     platforms.push(safePlat);
                     lastSolid.next = safePlat; // o caminho garantido: de um jump firme para o próximo
                     chain.last = safePlat;

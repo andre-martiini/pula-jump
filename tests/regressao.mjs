@@ -363,23 +363,26 @@ try {
     await page.goto(game, { waitUntil: 'load' });
     await page.evaluate(() => document.getElementById('startBtn').click());
     const passos = [];
+    let coladoAoGirar = 0; // injeção colada num jump firme logo depois de girar (o mundo foi apertado)
     for (let i = 0; i < ordem.length; i++) {
       if (i > 0) {
         await page.setViewportSize({ width: ordem[i][0], height: ordem[i][1] });
         await page.waitForFunction((w) => window.__pulaJump.world().W !== w, passos[i - 1].W, { timeout: 3000 }).catch(() => {});
+        coladoAoGirar += await page.evaluate(() => window.__caminho().falsoColado);
       }
       const meta = 400 * (i + 1);
       const r = await page.evaluate(([continua, meta]) => {
         const s = window.__simula(60, meta, continua);
         const G = window.__pulaJump;
         const c = window.__caminho();
-        return { s, W: G.world().W, trilhas: G.chains().length, longe: c.longe, semProximo: c.semProximo };
+        return { s, W: G.world().W, trilhas: G.chains().length, longe: c.longe, semProximo: c.semProximo, falsoColado: c.falsoColado };
       }, [i > 0, meta]);
       passos.push(r);
     }
     const nome = ordem.map((t) => t.join('x')).join(' → ');
-    const ok = passos.every((r, i) => r.s.estado === 'playing' && r.s.altura >= 400 * (i + 1) && r.longe === 0 && r.semProximo === 0);
-    verifica(ok && erros.length === 0, `${nome}: girar subindo mantém o caminho e a partida (${passos.map((r) => `${Math.round(r.s.altura)} m, W ${r.W}, ${r.trilhas} trilha(s), ${r.longe + r.semProximo} falhas`).join(' | ')})`);
+    const ok = passos.every((r, i) => r.s.estado === 'playing' && r.s.altura >= 400 * (i + 1) && r.longe === 0 && r.semProximo === 0 && r.falsoColado === 0);
+    verifica(coladoAoGirar === 0, `${nome}: ao girar nenhuma injeção fica colada num jump firme (${coladoAoGirar})`);
+    verifica(ok && erros.length === 0, `${nome}: girar subindo mantém o caminho e a partida (${passos.map((r) => `${Math.round(r.s.altura)} m, W ${r.W}, ${r.trilhas} trilha(s), ${r.longe + r.semProximo + r.falsoColado} falhas`).join(' | ')})`);
     await page.close();
   }
 } finally {
