@@ -250,6 +250,64 @@ try {
     verifica(/^Alex Jump.*\| Alex Jump/.test(textos) && !/pula jump/i.test(textos), `nome do jogo é Alex Jump (${textos})`);
     await page.close();
   }
+  // 13) Tablet, retrato e paisagem: nada sai da tela, sem rolagem, botões grandes e mundo com a largura de sempre.
+  for (const [w, h] of [[768, 1024], [1024, 768], [820, 1180], [1180, 820]]) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    const erros = [];
+    page.on('pageerror', (e) => erros.push(e.message));
+    await page.goto(game, { waitUntil: 'load' });
+    const dentro = (b) => b && b.x >= -0.5 && b.y >= -0.5 && b.x + b.width <= w + 0.5 && b.y + b.height <= h + 0.5;
+    const caixa = (sel) => page.locator(sel).boundingBox();
+    // tela inicial: cartão e botão Jogar inteiros e visíveis
+    verifica(dentro(await caixa('#startOverlay .card')) && dentro(await caixa('#startBtn')), `${w}x${h}: tela inicial cabe`);
+    await page.click('#startBtn', { timeout: 3000 });
+    await page.waitForTimeout(400);
+    const lay = await page.evaluate(() => {
+      const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+      const G = window.__pulaJump.world();
+      return {
+        rolagem: document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight,
+        shell: r('.game-shell'), canvas: r('#gameCanvas'), cw: document.getElementById('gameCanvas').width, ch: document.getElementById('gameCanvas').height,
+        esq: r('#btnLeft'), dir: r('#btnRight'), hud: r('.hud'), W: G.W, H: G.H,
+      };
+    });
+    verifica(!lay.rolagem, `${w}x${h}: sem barra de rolagem`);
+    verifica(lay.shell.x >= 0 && lay.shell.y >= 0 && lay.shell.x + lay.shell.w <= w + 0.5 && lay.shell.y + lay.shell.h <= h + 0.5, `${w}x${h}: jogo cabe na tela`);
+    verifica(lay.W >= 280 && lay.W <= 480 && lay.H >= 400, `${w}x${h}: mundo com largura de celular (${lay.W}x${lay.H})`);
+    verifica(lay.cw >= lay.canvas.w - 2, `${w}x${h}: imagem nítida (canvas ${lay.cw}x${lay.ch})`);
+    verifica(dentro({ x: lay.esq.x, y: lay.esq.y, width: lay.esq.w, height: lay.esq.h }) && dentro({ x: lay.dir.x, y: lay.dir.y, width: lay.dir.w, height: lay.dir.h }), `${w}x${h}: botões dentro da tela`);
+    verifica(lay.esq.w >= 88 && lay.esq.h >= 80 && lay.dir.w >= 88 && lay.dir.h >= 80, `${w}x${h}: botões grandes (${Math.round(lay.esq.w)}x${Math.round(lay.esq.h)})`);
+    verifica(lay.hud.x >= 0 && lay.hud.y >= 0 && lay.hud.x + lay.hud.w <= w, `${w}x${h}: placar dentro da tela`);
+    // o toque no botão direito anda para a direita (em paisagem os botões ficam nos cantos)
+    const b = await caixa('#btnRight');
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    const dirOk = await page.evaluate(() => { const i = window.__pulaJump.world().input; return i.right && !i.left; });
+    await page.mouse.up();
+    verifica(dirOk, `${w}x${h}: botão direito responde ao toque`);
+    verifica(erros.length === 0, `${w}x${h}: sem erro de página`);
+    await page.close();
+  }
+  // 14) Girar o tablet no meio da partida, nos dois sentidos: a partida continua, sem distorcer nem tirar o personagem da tela.
+  for (const [a, b] of [[[768, 1024], [1024, 768]], [[1180, 820], [820, 1180]]]) {
+    const page = await browser.newPage({ viewport: { width: a[0], height: a[1] } });
+    const erros = [];
+    page.on('pageerror', (e) => erros.push(e.message));
+    await page.goto(game, { waitUntil: 'load' });
+    await page.click('#startBtn');
+    await page.evaluate(() => window.__pulaJump.teleport(250));
+    await page.waitForTimeout(500);
+    const antes = await page.evaluate(() => { const G = window.__pulaJump; return { altura: G.world().player.y, estado: G.info().gameState }; });
+    await page.setViewportSize({ width: b[0], height: b[1] });
+    await page.waitForTimeout(1200);
+    const depois = await page.evaluate(() => { const G = window.__pulaJump, w = G.world(); return { estado: G.info().gameState, x: w.player.x, y: w.player.y - w.cameraY, W: w.W, H: w.H }; });
+    verifica(antes.estado === 'playing' && depois.estado === 'playing', `girar ${a.join('x')} → ${b.join('x')} não encerra a partida`);
+    verifica(depois.x >= 0 && depois.x <= depois.W && depois.y >= 0 && depois.y <= depois.H, `girar ${a.join('x')} → ${b.join('x')}: personagem continua na tela (${Math.round(depois.x)},${Math.round(depois.y)} de ${depois.W}x${depois.H})`);
+    await page.setViewportSize({ width: a[0], height: a[1] });
+    await page.waitForTimeout(800);
+    verifica((await page.evaluate(() => window.__pulaJump.info().gameState)) === 'playing' && erros.length === 0, `girar de ida e volta ${a.join('x')} sem erro`);
+    await page.close();
+  }
 } finally {
   await browser.close();
 }
