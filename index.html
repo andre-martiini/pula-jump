@@ -19,6 +19,8 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        :root { --u: 1; } /* multiplicador da interface: sobe em tablet */
+
         html, body {
             width: 100%;
             height: 100%;
@@ -71,9 +73,9 @@
         /* HUD Superior */
         .hud {
             position: absolute;
-            top: 12px;
-            left: 12px;
-            right: 12px;
+            top: calc(12px * var(--u));
+            left: calc(12px * var(--u));
+            right: calc(12px * var(--u));
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -94,10 +96,10 @@
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
             color: #ffffff;
-            padding: 6px 13px;
+            padding: calc(6px * var(--u)) calc(13px * var(--u));
             border-radius: 999px;
             border: 2px solid rgba(255, 255, 255, 0.24);
-            font-size: 0.96rem;
+            font-size: calc(0.96rem * var(--u));
             font-weight: 600;
             display: flex;
             align-items: center;
@@ -107,21 +109,21 @@
         }
 
         .hud-pill .label {
-            font-size: 0.76rem;
+            font-size: calc(0.76rem * var(--u));
             opacity: 0.85;
             font-weight: 500;
         }
 
         .sound-btn {
             pointer-events: auto;
-            width: 42px;
-            height: 42px;
+            width: calc(42px * var(--u));
+            height: calc(42px * var(--u));
             border-radius: 50%;
             border: 2px solid rgba(255, 255, 255, 0.28);
             background: rgba(15, 23, 42, 0.64);
             backdrop-filter: blur(8px);
             color: #fff;
-            font-size: 1.2rem;
+            font-size: calc(1.2rem * var(--u));
             display: flex;
             align-items: center;
             justify-content: center;
@@ -141,16 +143,16 @@
         /* Faixa que anuncia a nova fase do céu ("Pôr do sol", "Espaço"...) */
         .zone-banner {
             position: absolute;
-            top: 112px;
+            top: calc(112px * var(--u));
             left: 50%;
             transform: translate(-50%, -8px);
-            padding: 7px 18px;
+            padding: calc(7px * var(--u)) calc(18px * var(--u));
             border-radius: 999px;
             background: rgba(15, 23, 42, 0.66);
             border: 2px solid rgba(255, 255, 255, 0.3);
             color: #fff;
             font-weight: 700;
-            font-size: 1.02rem;
+            font-size: calc(1.02rem * var(--u));
             white-space: nowrap;
             pointer-events: none;
             opacity: 0;
@@ -171,8 +173,8 @@
 
         .hud-pill.combo {
             position: absolute;
-            top: 62px;
-            right: 12px;
+            top: calc(62px * var(--u));
+            right: calc(12px * var(--u));
             z-index: 11;
             pointer-events: none;
             background: rgba(234, 88, 12, 0.85);
@@ -243,7 +245,7 @@
 
         .card {
             width: 100%;
-            max-width: 345px;
+            max-width: calc(345px * var(--u));
             background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
             border-radius: 28px;
             padding: 24px 20px;
@@ -260,7 +262,7 @@
         }
 
         .game-title {
-            font-size: 2.25rem;
+            font-size: calc(2.25rem * var(--u));
             font-weight: 700;
             color: #16a34a;
             text-shadow: 0 3px 0 #bbf7d0;
@@ -269,7 +271,7 @@
         }
 
         .game-subtitle {
-            font-size: 0.94rem;
+            font-size: calc(0.94rem * var(--u));
             color: #475569;
             line-height: 1.4;
             margin-bottom: 14px;
@@ -281,7 +283,7 @@
             border-radius: 16px;
             padding: 10px 12px;
             margin-bottom: 18px;
-            font-size: 0.84rem;
+            font-size: calc(0.84rem * var(--u));
             color: #334155;
             display: flex;
             flex-direction: column;
@@ -328,9 +330,9 @@
 
         .primary-btn {
             width: 100%;
-            padding: 15px 24px;
+            padding: calc(15px * var(--u)) 24px;
             font-family: inherit;
-            font-size: 1.25rem;
+            font-size: calc(1.25rem * var(--u));
             font-weight: 700;
             color: #ffffff;
             background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
@@ -354,7 +356,7 @@
         /* Barra inferior de controles (2 botões grandes) */
         .controls-bar {
             background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-            padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+            padding: 12px calc(16px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
             display: flex;
             justify-content: center;
             align-items: center;
@@ -365,13 +367,13 @@
 
         .ctrl-btn {
             flex: 1;
-            max-width: 190px;
-            height: 64px;
+            max-width: calc(190px * var(--u));
+            height: calc(64px * var(--u));
             border-radius: 20px;
             border: 3px solid rgba(255, 255, 255, 0.2);
             background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
             color: #ffffff;
-            font-size: 2rem;
+            font-size: calc(2rem * var(--u));
             font-weight: 700;
             display: flex;
             align-items: center;
@@ -392,6 +394,44 @@
         .ctrl-btn span {
             pointer-events: none;
             line-height: 1;
+        }
+
+        /* TABLET (retrato e paisagem): a coluna do jogo cresce até 640 px e tudo da interface fica maior.
+           O mundo do jogo continua com a largura de um celular (ver resizeCanvas), então a dificuldade é a mesma. */
+        @media (min-width: 700px) and (min-height: 600px) {
+            :root { --u: 1.35; }
+            .game-shell {
+                max-width: min(100vw, 640px, calc(100dvh * 0.64));
+                height: 100dvh;
+                max-height: none;
+                border-radius: 0;
+                border: 0;
+            }
+            .hud { top: max(calc(12px * var(--u)), env(safe-area-inset-top, 0px)); }
+        }
+
+        /* Tablet deitado: os dois botões vão para os cantos da tela, onde os polegares ficam. */
+        @media (min-width: 760px) and (min-height: 560px) and (orientation: landscape) {
+            .controls-bar {
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                padding: 0 max(24px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
+                justify-content: space-between;
+                background: transparent;
+                border: 0;
+                pointer-events: none;
+            }
+            .ctrl-btn {
+                flex: none;
+                width: 150px;
+                height: 150px;
+                max-width: none;
+                font-size: 3.4rem;
+                pointer-events: auto;
+            }
+            .game-shell { height: 100dvh; }
         }
     </style>
 </head>
@@ -514,8 +554,10 @@
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
                 const oldW = W;
                 const oldH = H;
-                W = Math.max(280, Math.floor(rect.width));
-                H = Math.max(400, Math.floor(rect.height));
+                // Em tablet o mundo continua com ~440 de largura (mesma dificuldade do celular) e só a imagem é ampliada.
+                const zoom = rect.width > 480 ? rect.width / 440 : 1;
+                W = Math.max(280, Math.floor(rect.width / zoom));
+                H = Math.max(400, Math.floor(rect.height / zoom));
                 // Partida em andamento: reajusta o mundo à nova tela. A borda inferior fica no mesmo
                 // lugar (senão girar o celular encerra o jogo à toa) e as plataformas/itens acompanham a largura.
                 if (player && gameState === 'playing') {
@@ -535,9 +577,9 @@
                     cameraY += oldH - H;
                 }
 
-                canvas.width = Math.floor(W * dpr);
-                canvas.height = Math.floor(H * dpr);
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                canvas.width = Math.round(rect.width * dpr);
+                canvas.height = Math.round(rect.height * dpr);
+                ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
                 if (farHills && farHills.width !== W) buildHills();
 
                 if (player) {
@@ -3154,7 +3196,7 @@
             function bindTouchArea(el) {
                 const side = (e) => {
                     const rect = el.getBoundingClientRect();
-                    return e.clientX < rect.left + rect.width / 2 ? -1 : 1;
+                    return e.clientX < rect.left + rect.width / 2 ? -1 : 1; // barra de botões deitada ocupa a largura toda
                 };
                 el.addEventListener('pointerdown', (e) => {
                     e.preventDefault();
